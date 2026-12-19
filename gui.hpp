@@ -15,35 +15,44 @@ inline QString moneyQ(double v) { return qs(fs::formatMoney(v)); }
 
 inline QString buildAppStyleSheet() {
     return R"(
-        QMainWindow, QDialog { background:#0B1120; color:#E2E8F0; font-family:"Segoe UI",sans-serif; font-size:13px; }
-        QWidget#Sidebar, QWidget#TopBar { background:#0F172A; border:1px solid #1E293B; }
-        QFrame#Card, QFrame#KpiCard { background:#111827; border:1px solid #1E293B; border-radius:10px; }
-        QLabel { color:#E2E8F0; background:transparent; }
-        QLabel#Muted { color:#94A3B8; font-size:12px; }
-        QLabel#SectionTitle { color:#F8FAFC; font-size:15px; font-weight:600; }
-        QLabel#PageTitle { color:#F8FAFC; font-size:18px; font-weight:700; }
-        QPushButton { background:#1E293B; color:#E2E8F0; border:1px solid #334155; border-radius:6px; padding:7px 13px; font-weight:500; }
-        QPushButton:hover { background:#334155; }
-        QPushButton:disabled { background:#0F172A; color:#475569; border-color:#1E293B; }
-        QPushButton#NavBtn { background:transparent; color:#94A3B8; border:none; border-radius:8px; padding:10px 13px; text-align:left; }
-        QPushButton#NavBtn:hover { background:#1E293B; color:#F8FAFC; }
-        QPushButton#NavBtn[active="true"] { background:#1D4ED8; color:#FFF; font-weight:600; }
-        QPushButton#PrimaryBtn { background:#2563EB; color:#FFF; border:1px solid #3B82F6; font-weight:600; }
-        QPushButton#PrimaryBtn:hover { background:#1D4ED8; }
+        QMainWindow, QDialog { background:#0D0B1F; color:#EDE9FE; font-family:"Segoe UI",sans-serif; font-size:13px; }
+        QWidget#Sidebar, QWidget#TopBar { background:#15122E; border:1px solid #2A2452; }
+        QFrame#Card, QFrame#KpiCard { background:#1A1638; border:1px solid #2A2452; border-radius:14px; }
+        QLabel { color:#EDE9FE; background:transparent; }
+        QLabel#Muted { color:#A8A2CF; font-size:12px; }
+        QLabel#SectionTitle { color:#FAF5FF; font-size:15px; font-weight:600; }
+        QLabel#PageTitle { color:#FAF5FF; font-size:18px; font-weight:700; }
+        QPushButton { background:#2A2452; color:#EDE9FE; border:1px solid #3B3470; border-radius:9px; padding:8px 14px; font-weight:500; }
+        QPushButton:hover { background:#3B3470; }
+        QPushButton:disabled { background:#15122E; color:#5B5589; border-color:#2A2452; }
+        QPushButton#NavBtn { background:transparent; color:#A8A2CF; border:none; border-radius:8px; padding:10px 13px; text-align:left; }
+        QPushButton#NavBtn:hover { background:#2A2452; color:#FAF5FF; }
+        QPushButton#NavBtn[active="true"] { background:#6D28D9; color:#FFF; font-weight:600; }
+        QPushButton#PrimaryBtn { background:#7C3AED; color:#FFF; border:1px solid #A78BFA; font-weight:600; }
+        QPushButton#PrimaryBtn:hover { background:#6D28D9; }
         QPushButton#DangerBtn { background:#DC2626; color:#FFF; border:1px solid #EF4444; font-weight:600; }
         QPushButton#WarnBtn { background:#D97706; color:#FFF; border:1px solid #F59E0B; font-weight:600; }
         QPushButton#SuccessBtn { background:#059669; color:#FFF; border:1px solid #10B981; font-weight:600; }
-        QLineEdit, QComboBox, QSpinBox, QDoubleSpinBox { background:#0F172A; color:#F8FAFC; border:1px solid #334155; border-radius:6px; padding:6px 9px; }
-        QLineEdit:focus, QComboBox:focus, QSpinBox:focus, QDoubleSpinBox:focus { border-color:#3B82F6; }
-        QComboBox QAbstractItemView { background:#0F172A; color:#F8FAFC; selection-background-color:#1D4ED8; }
-        QTableWidget { background:#0F172A; alternate-background-color:#131C31; color:#E2E8F0; gridline-color:#1E293B; border:1px solid #1E293B; border-radius:8px; selection-background-color:#1E3A8A; }
-        QHeaderView::section { background:#162032; color:#94A3B8; font-weight:600; font-size:12px; padding:7px; border:none; border-right:1px solid #1E293B; border-bottom:1px solid #1E293B; }
-        QTabWidget::pane { border:1px solid #1E293B; border-radius:8px; background:#111827; top:-1px; }
-        QTabBar::tab { background:#0F172A; color:#94A3B8; padding:8px 16px; border:1px solid #1E293B; border-top-left-radius:6px; border-top-right-radius:6px; margin-right:4px; }
-        QTabBar::tab:selected { background:#111827; color:#F8FAFC; font-weight:600; }
-        QProgressBar { background:#0F172A; border:1px solid #1E293B; border-radius:5px; height:10px; color:transparent; }
+        QLineEdit, QComboBox, QSpinBox, QDoubleSpinBox { background:#15122E; color:#FAF5FF; border:1px solid #3B3470; border-radius:6px; padding:6px 9px; }
+        QLineEdit:focus, QComboBox:focus, QSpinBox:focus, QDoubleSpinBox:focus { border-color:#A78BFA; }
+        QComboBox QAbstractItemView { background:#15122E; color:#FAF5FF; selection-background-color:#6D28D9; }
+        QTableWidget { background:#15122E; alternate-background-color:#181435; color:#EDE9FE; gridline-color:#2A2452; border:1px solid #2A2452; border-radius:8px; selection-background-color:#4C1D95; }
+        QHeaderView::section { background:#1F1A44; color:#A8A2CF; font-weight:600; font-size:12px; padding:7px; border:none; border-right:1px solid #2A2452; border-bottom:1px solid #2A2452; }
+        QTabWidget::pane { border:1px solid #2A2452; border-radius:8px; background:#1A1638; top:-1px; }
+        QTabBar::tab { background:#15122E; color:#A8A2CF; padding:8px 16px; border:1px solid #2A2452; border-top-left-radius:6px; border-top-right-radius:6px; margin-right:4px; }
+        QTabBar::tab:selected { background:#1A1638; color:#FAF5FF; font-weight:600; }
+        QProgressBar { background:#15122E; border:1px solid #2A2452; border-radius:5px; height:10px; color:transparent; }
         QScrollArea { border:none; background:transparent; }
-        QStatusBar { background:#0F172A; color:#94A3B8; border-top:1px solid #1E293B; }
+        QScrollBar:vertical { background:#15122E; width:12px; margin:0; }
+        QScrollBar::handle:vertical { background:#3B3470; border-radius:5px; min-height:28px; margin:2px; }
+        QScrollBar::handle:vertical:hover { background:#6D28D9; }
+        QScrollBar:horizontal { background:#15122E; height:12px; margin:0; }
+        QScrollBar::handle:horizontal { background:#3B3470; border-radius:5px; min-width:28px; margin:2px; }
+        QScrollBar::handle:horizontal:hover { background:#6D28D9; }
+        QScrollBar::add-line, QScrollBar::sub-line { width:0; height:0; }
+        QScrollBar::add-page, QScrollBar::sub-page { background:transparent; }
+        QWidget#ScrollBody { background:#0D0B1F; }
+        QStatusBar { background:#15122E; color:#A8A2CF; border-top:1px solid #2A2452; }
     )";
 }
 
@@ -141,10 +150,10 @@ signals:
     void accountSelected(const QString& accountId);
 protected:
     void paintEvent(QPaintEvent*) override {
-        QPainter p(this); p.setRenderHint(QPainter::Antialiasing, true); p.fillRect(rect(), QColor("#090F1D"));
-        p.setPen(QPen(QColor("#131D33"), 1));
+        QPainter p(this); p.setRenderHint(QPainter::Antialiasing, true); p.fillRect(rect(), QColor("#0A0818"));
+        p.setPen(QPen(QColor("#17133A"), 1));
         for (int x = 0; x < width(); x += 36) p.drawLine(x, 0, x, height()); for (int y = 0; y < height(); y += 36) p.drawLine(0, y, width(), y);
-        if (nodes_.empty()) { p.setPen(QColor("#64748B")); p.drawText(rect(), Qt::AlignCenter, "No accounts loaded."); return; }
+        if (nodes_.empty()) { p.setPen(QColor("#7C76A8")); p.drawText(rect(), Qt::AlignCenter, "No accounts loaded."); return; }
         auto hasRev = [&](int u, int v) { for (int i = 0; i < edges_.size(); ++i) if (edges_[i].u == v && edges_[i].v == u) return true; return false; };
         for (int pass = 0; pass < 2; ++pass) for (int i = 0; i < edges_.size(); ++i) {
             const VEdge& e = edges_[i]; if (e.isCycle != (pass == 1) || !nodes_[e.u].vis || !nodes_[e.v].vis) continue;
@@ -161,12 +170,12 @@ protected:
             else drawE(QPen(hi ? QColor("#38BDF8") : QColor(100, 116, 139, 135), hi ? 2.2 : 1.3));
             double as = e.isCycle ? 9.0 : 7.0; QPolygonF ah;
             ah << ep << QPointF(ep.x() - ax * as + ay * as * 0.5, ep.y() - ay * as - ax * as * 0.5) << QPointF(ep.x() - ax * as - ay * as * 0.5, ep.y() - ay * as + ax * as * 0.5);
-            p.setBrush(e.isCycle ? QColor("#EF4444") : (hi ? QColor("#38BDF8") : QColor("#64748B"))); p.setPen(Qt::NoPen); p.drawPolygon(ah); p.setBrush(Qt::NoBrush);
+            p.setBrush(e.isCycle ? QColor("#EF4444") : (hi ? QColor("#38BDF8") : QColor("#7C76A8"))); p.setPen(Qt::NoPen); p.drawPolygon(ah); p.setBrush(Qt::NoBrush);
             if (showAmt_ || (hi && zoom_ >= 0.85)) {
                 QPointF lp = crv ? QPointF((sp.x() + 2 * mid.x() + ep.x()) * 0.25, (sp.y() + 2 * mid.y() + ep.y()) * 0.25) : QPointF((sp.x() + ep.x()) * 0.5, (sp.y() + ep.y()) * 0.5);
                 p.setFont(QFont("Segoe UI", 8, QFont::DemiBold)); QString txt = moneyQ(e.amount); QRect br = p.fontMetrics().boundingRect(txt).adjusted(-4, -2, 4, 2); br.moveCenter(lp.toPoint());
-                p.setBrush(QColor(15, 23, 42, 220)); p.setPen(QPen(e.isCycle ? QColor("#EF4444") : QColor("#334155"), 1)); p.drawRoundedRect(br, 4, 4);
-                p.setPen(e.isCycle ? QColor("#FCA5A5") : QColor("#CBD5E1")); p.drawText(br, Qt::AlignCenter, txt); p.setBrush(Qt::NoBrush);
+                p.setBrush(QColor(15, 23, 42, 220)); p.setPen(QPen(e.isCycle ? QColor("#EF4444") : QColor("#3B3470"), 1)); p.drawRoundedRect(br, 4, 4);
+                p.setPen(e.isCycle ? QColor("#FCA5A5") : QColor("#D4CFF0")); p.drawText(br, Qt::AlignCenter, txt); p.setBrush(Qt::NoBrush);
             }
         }
         for (int i = 0; i < nodes_.size(); ++i) if (nodes_[i].vis) {
@@ -174,14 +183,14 @@ protected:
             QColor fc = n.riskLevel == "HIGH" ? QColor("#991B1B") : (n.riskLevel == "MEDIUM" ? QColor("#92400E") : QColor("#064E3B"));
             QColor rc = n.riskLevel == "HIGH" ? QColor("#EF4444") : (n.riskLevel == "MEDIUM" ? QColor("#F59E0B") : QColor("#10B981"));
             bool sel = (n.id == selId_);
-            if (sel || n.id == hovId_ || n.riskLevel == "HIGH") { p.setBrush(sel ? QColor(59,130,246,110) : QColor(239,68,68,60)); p.setPen(Qt::NoPen); p.drawEllipse(c, r + 6, r + 6); }
-            p.setBrush(fc); p.setPen(QPen(sel ? QColor("#60A5FA") : rc, sel ? 3.0 : 2.0)); p.drawEllipse(c, r, r);
-            p.setPen(QColor("#F8FAFC")); p.setFont(QFont("Segoe UI", 9, QFont::Bold)); p.drawText(QRectF(c.x() - r, c.y() - r, 2 * r, 2 * r), Qt::AlignCenter, QString::number(n.score));
-            p.setFont(QFont("Segoe UI", 8, QFont::DemiBold)); p.setPen(n.frozen ? QColor("#FCA5A5") : QColor("#E2E8F0"));
+            if (sel || n.id == hovId_ || n.riskLevel == "HIGH") { p.setBrush(sel ? QColor(167,139,250,110) : QColor(239,68,68,60)); p.setPen(Qt::NoPen); p.drawEllipse(c, r + 6, r + 6); }
+            p.setBrush(fc); p.setPen(QPen(sel ? QColor("#C4B5FD") : rc, sel ? 3.0 : 2.0)); p.drawEllipse(c, r, r);
+            p.setPen(QColor("#FAF5FF")); p.setFont(QFont("Segoe UI", 9, QFont::Bold)); p.drawText(QRectF(c.x() - r, c.y() - r, 2 * r, 2 * r), Qt::AlignCenter, QString::number(n.score));
+            p.setFont(QFont("Segoe UI", 8, QFont::DemiBold)); p.setPen(n.frozen ? QColor("#FCA5A5") : QColor("#EDE9FE"));
             p.drawText(QRectF(c.x() - 60, c.y() + r + 3, 120, 16), Qt::AlignCenter, qs(n.id) + (n.frozen ? " [FRZ]" : ""));
         }
-        p.setBrush(QColor(15, 23, 42, 220)); p.setPen(QPen(QColor("#1E293B"), 1)); p.drawRoundedRect(12, height() - 40, 450, 26, 6, 6);
-        auto dot = [&](int x, QColor col, QString t) { p.setBrush(col); p.setPen(Qt::NoPen); p.drawEllipse(x, height() - 32, 10, 10); p.setPen(QColor("#CBD5E1")); p.setFont(QFont("Segoe UI", 8)); p.drawText(x + 14, height() - 23, t); };
+        p.setBrush(QColor(15, 23, 42, 220)); p.setPen(QPen(QColor("#2A2452"), 1)); p.drawRoundedRect(12, height() - 40, 450, 26, 6, 6);
+        auto dot = [&](int x, QColor col, QString t) { p.setBrush(col); p.setPen(Qt::NoPen); p.drawEllipse(x, height() - 32, 10, 10); p.setPen(QColor("#D4CFF0")); p.setFont(QFont("Segoe UI", 8)); p.drawText(x + 14, height() - 23, t); };
         dot(22, "#EF4444", "High (>70)"); dot(112, "#F59E0B", "Med (40-70)"); dot(212, "#10B981", "Low (<40)");
         p.setPen(QPen(QColor("#EF4444"), 2.5)); p.drawLine(298, height() - 27, 320, height() - 27); p.setPen(QColor("#FCA5A5")); p.drawText(326, height() - 23, "Circular Fraud");
     }
@@ -244,7 +253,8 @@ class FraudShieldWindow : public QMainWindow {
     Q_OBJECT
     fs::FraudEngine engine_; std::string dataDir_ = "data", selId_;
     QStackedWidget* pages_ = nullptr; fs::DynArray<QPushButton*> navBtns_;
-    QLabel *topTitle_ = nullptr, *topPill_ = nullptr, *kpiAcc_ = nullptr, *kpiSusp_ = nullptr, *kpiHigh_ = nullptr, *kpiAlert_ = nullptr;
+    QLabel *topTitle_ = nullptr, *topPill_ = nullptr, *kpiAcc_ = nullptr, *kpiSusp_ = nullptr, *kpiHigh_ = nullptr, *kpiAlert_ = nullptr, *kpiFrozen_ = nullptr, *distLbl_ = nullptr, *guideScore_ = nullptr;
+    fs::DynArray<QLabel*> guideLbls_;
     NetworkGraphWidget* graph_ = nullptr;
     QLabel *inspName_ = nullptr, *inspBadge_ = nullptr, *inspMeta_ = nullptr, *inspFlags_ = nullptr, *inspWin_ = nullptr, *accHint_ = nullptr;
     QProgressBar* inspBar_ = nullptr; QPushButton* inspFrzBtn_ = nullptr;
@@ -263,10 +273,10 @@ class FraudShieldWindow : public QMainWindow {
         return f;
     }
     QFrame* makeKpi(const QString& t, const QString& sub, const QString& hex, QLabel*& outV) {
-        auto* c = new QFrame(); c->setObjectName("KpiCard"); c->setStyleSheet(QString("QFrame#KpiCard{background:#111827;border:1px solid #1E293B;border-left:4px solid %1;border-radius:10px;}").arg(hex));
+        auto* c = new QFrame(); c->setObjectName("KpiCard"); c->setStyleSheet(QString("QFrame#KpiCard{background:#1A1638;border:1px solid #2A2452;border-left:4px solid %1;border-radius:10px;}").arg(hex));
         auto* l = new QVBoxLayout(c); l->setContentsMargins(14, 10, 14, 10); l->setSpacing(2);
-        auto* tl = new QLabel(t); tl->setObjectName("Muted"); outV = new QLabel("0"); outV->setStyleSheet("font-size:22px;font-weight:700;color:#F8FAFC;");
-        auto* sl = new QLabel(sub); sl->setStyleSheet("font-size:11px;color:#64748B;"); l->addWidget(tl); l->addWidget(outV); l->addWidget(sl); return c;
+        auto* tl = new QLabel(t); tl->setObjectName("Muted"); outV = new QLabel("0"); outV->setStyleSheet("font-size:22px;font-weight:700;color:#FAF5FF;");
+        auto* sl = new QLabel(sub); sl->setStyleSheet("font-size:11px;color:#7C76A8;"); l->addWidget(tl); l->addWidget(outV); l->addWidget(sl); return c;
     }
     QTableWidget* makeTable(const QStringList& h) {
         auto* t = new QTableWidget(0, h.size()); t->setHorizontalHeaderLabels(h); t->verticalHeader()->setVisible(false);
@@ -292,16 +302,17 @@ class FraudShieldWindow : public QMainWindow {
         auto* cw = new QWidget(this); setCentralWidget(cw); auto* root = new QHBoxLayout(cw); root->setContentsMargins(0,0,0,0); root->setSpacing(0);
         auto* side = new QWidget(); side->setObjectName("Sidebar"); side->setFixedWidth(220);
         auto* sl = new QVBoxLayout(side); sl->setContentsMargins(12, 16, 12, 14); sl->setSpacing(5);
-        auto* bt = new QLabel("FraudShield"); bt->setStyleSheet("font-size:20px;font-weight:800;color:#F8FAFC;");
-        auto* bs = new QLabel("AML & Risk Intelligence SOC"); bs->setStyleSheet("font-size:11px;color:#38BDF8;font-weight:600;margin-bottom:8px;");
+        auto* bt = new QLabel("🛡  FraudShield"); bt->setStyleSheet("font-size:21px;font-weight:800;color:#FAF5FF;");
+        auto* bs = new QLabel("Fraud Detection & Risk Alert Center"); bs->setStyleSheet("font-size:11px;color:#38BDF8;font-weight:600;margin-bottom:8px;");
         sl->addWidget(bt); sl->addWidget(bs);
-        const char* navs[6][2] = {
-            {"Network & Dashboard", "Network Overview & Risk Dashboard"}, {"Accounts Manager", "Account Profiles (HashTable O(1))"},
-            {"Transactions & Entry", "Transaction Ledger & Live Entry"}, {"Pattern & Risk Analysis", "Patterns, Clusters & Heap Ranking"},
-            {"Alert Investigation Desk", "Alert Queue (FIFO) & Undo Stack"}, {"Storage, Config & Tests", "Storage, Thresholds & Complexity"}
+        const char* navs[7][2] = {
+            {"🛰  Network & Dashboard", "Network Overview & Risk Dashboard"}, {"👤  Accounts Manager", "Account Profiles (HashTable O(1))"},
+            {"💸  Transactions & Entry", "Transaction Ledger & Live Entry"}, {"🔎  Pattern & Risk Analysis", "Patterns, Clusters & Heap Ranking"},
+            {"🚨  Alert Investigation Desk", "Alert Queue (FIFO) & Undo Stack"}, {"⚙  Storage, Config & Tests", "Storage, Thresholds & Complexity"},
+            {"📘  How Fraud Is Detected", "Detection Rules, Thresholds & Risk Scoring"}
         };
-        for (int i = 0; i < 6; ++i) {
-            auto* b = new QPushButton(navs[i][0]); b->setObjectName("NavBtn"); b->setCursor(Qt::PointingHandCursor);
+        for (int i = 0; i < 7; ++i) {
+            auto* b = new QPushButton(QString::fromUtf8(navs[i][0]).replace("&", "&&")); b->setObjectName("NavBtn"); b->setCursor(Qt::PointingHandCursor);
             QString tt = navs[i][1]; connect(b, &QPushButton::clicked, this, [this, i, tt]() { switchPage(i, tt); });
             sl->addWidget(b); navBtns_.pushBack(b);
         }
@@ -310,14 +321,14 @@ class FraudShieldWindow : public QMainWindow {
         auto* bDemo = new QPushButton("Load Demo Dataset"); bDemo->setObjectName("PrimaryBtn"); connect(bDemo, &QPushButton::clicked, this, &FraudShieldWindow::onLoadDemo);
         auto* bTst = new QPushButton("Run Unit Tests"); connect(bTst, &QPushButton::clicked, this, [this]() { TestRunnerDialog(this).exec(); });
         dCard->layout()->addWidget(bDemo); dCard->layout()->addWidget(bTst); sl->addWidget(dCard);
-        auto* ftr = new QLabel("C++17 | Custom Structures\nBSCS-III | Air University"); ftr->setStyleSheet("font-size:11px;color:#64748B;"); sl->addWidget(ftr);
+        auto* ftr = new QLabel("C++17 | Custom Structures\nBSCS-III | Air University"); ftr->setStyleSheet("font-size:11px;color:#7C76A8;"); sl->addWidget(ftr);
         root->addWidget(side);
 
         auto* rc = new QWidget(); auto* rl = new QVBoxLayout(rc); rl->setContentsMargins(0,0,0,0); rl->setSpacing(0);
         auto* tb = new QWidget(); tb->setObjectName("TopBar"); tb->setFixedHeight(52);
         auto* tl = new QHBoxLayout(tb); tl->setContentsMargins(18, 0, 18, 0);
         topTitle_ = new QLabel("Network Overview"); topTitle_->setObjectName("PageTitle");
-        topPill_ = new QLabel("0 Accounts"); topPill_->setStyleSheet("background:#1E293B;color:#93C5FD;border:1px solid #334155;border-radius:12px;padding:4px 11px;font-size:12px;font-weight:600;");
+        topPill_ = new QLabel("0 Accounts"); topPill_->setStyleSheet("background:#2A2452;color:#C4B5FD;border:1px solid #3B3470;border-radius:12px;padding:4px 11px;font-size:12px;font-weight:600;");
         auto* bSav = new QPushButton("Save All (.txt)"); connect(bSav, &QPushButton::clicked, this, &FraudShieldWindow::onSaveAll);
         auto* bExp = new QPushButton("Export Report"); bExp->setObjectName("SuccessBtn"); connect(bExp, &QPushButton::clicked, this, &FraudShieldWindow::onExportReport);
         tl->addWidget(topTitle_); tl->addStretch(); tl->addWidget(topPill_); tl->addWidget(bSav); tl->addWidget(bExp);
@@ -327,11 +338,14 @@ class FraudShieldWindow : public QMainWindow {
         {
             auto* p = new QWidget(); auto* l = new QVBoxLayout(p); l->setContentsMargins(16,14,16,12); l->setSpacing(10);
             auto* kr = new QHBoxLayout(); kr->setSpacing(10);
-            kr->addWidget(makeKpi("Monitored Accounts", "HashTable O(1)", "#3B82F6", kpiAcc_));
+            kr->addWidget(makeKpi("Monitored Accounts", "HashTable O(1)", "#A78BFA", kpiAcc_));
             kr->addWidget(makeKpi("Suspicious Accounts", "Risk Score > 0", "#F59E0B", kpiSusp_));
             kr->addWidget(makeKpi("High-Risk (>70)", "Critical Tier", "#EF4444", kpiHigh_));
             kr->addWidget(makeKpi("Pending Alerts", "FIFO Queue", "#06B6D4", kpiAlert_));
+            kr->addWidget(makeKpi("Frozen Accounts", "Confirmed Fraud", "#A78BFA", kpiFrozen_));
             l->addLayout(kr);
+            distLbl_ = new QLabel(); distLbl_->setTextFormat(Qt::RichText);
+            distLbl_->setStyleSheet("padding:7px 14px;background:#1A1638;border:1px solid #2A2452;border-radius:10px;"); l->addWidget(distLbl_);
             auto* sp = new QSplitter(Qt::Horizontal);
             auto* gc = makeCard(); auto* gh = new QHBoxLayout();
             auto* gt = new QLabel("Live Transaction Network"); gt->setObjectName("SectionTitle");
@@ -352,7 +366,7 @@ class FraudShieldWindow : public QMainWindow {
             inspBadge_ = new QLabel("NONE"); inspBadge_->setAlignment(Qt::AlignCenter); inspBadge_->setMaximumWidth(135);
             inspBar_ = new QProgressBar(); inspBar_->setRange(0, 100);
             inspMeta_ = new QLabel("Click any node in the graph."); inspMeta_->setObjectName("Muted"); inspMeta_->setWordWrap(true);
-            inspFlags_ = new QLabel("-"); inspFlags_->setWordWrap(true); inspFlags_->setStyleSheet("background:#0F172A;border:1px solid #1E293B;border-radius:6px;padding:9px;color:#CBD5E1;");
+            inspFlags_ = new QLabel("-"); inspFlags_->setWordWrap(true); inspFlags_->setStyleSheet("background:#15122E;border:1px solid #2A2452;border-radius:6px;padding:9px;color:#D4CFF0;");
             inspWin_ = new QLabel("Deques: -"); inspWin_->setObjectName("Muted"); inspWin_->setWordWrap(true);
             inspFrzBtn_ = new QPushButton("Freeze / Unfreeze"); inspFrzBtn_->setEnabled(false); connect(inspFrzBtn_, &QPushButton::clicked, this, &FraudShieldWindow::onToggleFreeze);
             il->addWidget(inspName_); il->addWidget(inspBadge_); il->addWidget(inspBar_); il->addWidget(inspMeta_); il->addWidget(new QLabel("Risk Signals:")); il->addWidget(inspFlags_); il->addWidget(inspWin_); il->addStretch(); il->addWidget(inspFrzBtn_);
@@ -418,7 +432,7 @@ class FraudShieldWindow : public QMainWindow {
             auto* tr = new QHBoxLayout(); actHdr_ = new QLabel("No Pending Alerts"); actHdr_->setStyleSheet("font-size:16px;font-weight:700;");
             actSev_ = new QLabel("CLEAR"); actSev_->setAlignment(Qt::AlignCenter); actSev_->setFixedWidth(90); tr->addWidget(actHdr_); tr->addStretch(); tr->addWidget(actSev_); dl->addLayout(tr);
             actMeta_ = new QLabel("-"); actMeta_->setObjectName("Muted"); dl->addWidget(actMeta_);
-            actDet_ = new QLabel("-"); actDet_->setWordWrap(true); actDet_->setMinimumHeight(80); actDet_->setStyleSheet("background:#0F172A;border:1px solid #1E293B;border-radius:8px;padding:12px;"); dl->addWidget(actDet_);
+            actDet_ = new QLabel("-"); actDet_->setWordWrap(true); actDet_->setMinimumHeight(80); actDet_->setStyleSheet("background:#15122E;border:1px solid #2A2452;border-radius:8px;padding:12px;"); dl->addWidget(actDet_);
             alertNote_ = new QLineEdit(); alertNote_->setPlaceholderText("Investigator audit note..."); dl->addWidget(new QLabel("Audit Note:")); dl->addWidget(alertNote_);
             auto* bg = new QGridLayout();
             btnConf_ = new QPushButton("Confirm Fraud & Freeze"); btnConf_->setObjectName("DangerBtn"); btnEsc_ = new QPushButton("Escalate"); btnEsc_->setObjectName("WarnBtn");
@@ -437,7 +451,7 @@ class FraudShieldWindow : public QMainWindow {
         }
         // Page 5: Storage, Config & Big-O
         {
-            auto* sc = new QScrollArea(); sc->setWidgetResizable(true); auto* w = new QWidget(); auto* l = new QVBoxLayout(w); l->setContentsMargins(16,14,16,12); l->setSpacing(12);
+            auto* sc = new QScrollArea(); sc->setWidgetResizable(true); auto* w = new QWidget(); w->setObjectName("ScrollBody"); auto* l = new QVBoxLayout(w); l->setContentsMargins(16,14,16,12); l->setSpacing(12);
             auto* stc = makeCard("Plain-Text Storage (.txt) & Report Export"); auto* sb = new QHBoxLayout();
             auto* b1 = new QPushButton("Load accounts.txt"); auto* b2 = new QPushButton("Load transactions.txt"); auto* b3 = new QPushButton("Save All to data/"); b3->setObjectName("PrimaryBtn");
             auto* b4 = new QPushButton("Export Report (.txt)"); b4->setObjectName("SuccessBtn"); auto* b5 = new QPushButton("Clear Workspace"); b5->setObjectName("DangerBtn");
@@ -457,7 +471,7 @@ class FraudShieldWindow : public QMainWindow {
             cg->addWidget(new QLabel("HIGH Risk Cutoff (>):"),4,0); cg->addWidget(cfgHigh_,4,1);
             qobject_cast<QVBoxLayout*>(cfc->layout())->addLayout(cg);
             auto* bAp = new QPushButton("Apply & Save Config"); bAp->setObjectName("PrimaryBtn"); connect(bAp, &QPushButton::clicked, this, &FraudShieldWindow::onApplyConfig);
-            cfc->layout()->addWidget(bAp, 0, Qt::AlignRight); l->addWidget(cfc);
+            qobject_cast<QVBoxLayout*>(cfc->layout())->addWidget(bAp, 0, Qt::AlignRight); l->addWidget(cfc);
 
             auto* boc = makeCard("Custom Structures & Big-O Complexity (Zero STL Containers)");
             auto* bot = makeTable({"Structure / Algorithm", "Role", "Big-O Cost"}); bot->setMinimumHeight(230);
@@ -470,9 +484,56 @@ class FraudShieldWindow : public QMainWindow {
             for (int i = 0; i < 7; ++i) setRow(bot, {bo[i][0], bo[i][1], bo[i][2]});
             boc->layout()->addWidget(bot); l->addWidget(boc); l->addStretch(); sc->setWidget(w); pages_->addWidget(sc);
         }
+
+        // Page 6: How Fraud Is Detected (rules shown with LIVE thresholds from the config)
+        {
+            auto* sc = new QScrollArea(); sc->setWidgetResizable(true); auto* w = new QWidget(); w->setObjectName("ScrollBody"); auto* l = new QVBoxLayout(w); l->setContentsMargins(16,14,16,12); l->setSpacing(12);
+            auto* ic = makeCard("Detection Pipeline (runs on every transaction)");
+            auto* pl = new QLabel("<b>1</b> Validate input &nbsp;\u2192&nbsp; <b>2</b> Add edge to transaction graph &nbsp;\u2192&nbsp; <b>3</b> Sliding-window rules (Fan-Out, Fan-In, Structuring, Pass-Through) &nbsp;\u2192&nbsp; "
+                                  "<b>4</b> Cycle search (DFS) &nbsp;\u2192&nbsp; <b>5</b> Linked-group clustering &nbsp;\u2192&nbsp; <b>6</b> Risk score + alert queue");
+            pl->setTextFormat(Qt::RichText); pl->setWordWrap(true); ic->layout()->addWidget(pl); l->addWidget(ic);
+            const char* names[6] = {"Circular Transfer", "Fan-Out Burst", "Fan-In Collection", "Structuring (Smurfing)", "Linked Group", "Rapid Pass-Through"};
+            const char* cols[6] = {"#EF4444", "#F59E0B", "#F59E0B", "#22D3EE", "#A78BFA", "#10B981"};
+            for (int i = 0; i < 6; ++i) {
+                auto* c = makeCard(); c->setStyleSheet(QString("QFrame#Card{background:#1A1638;border:1px solid #2A2452;border-left:4px solid %1;border-radius:14px;}").arg(cols[i]));
+                auto* t = new QLabel(names[i]); t->setObjectName("SectionTitle"); auto* d = new QLabel(); d->setTextFormat(Qt::RichText); d->setWordWrap(true);
+                c->layout()->addWidget(t); c->layout()->addWidget(d); guideLbls_.pushBack(d); l->addWidget(c);
+            }
+            auto* sCard = makeCard("Risk Score & Tiers"); guideScore_ = new QLabel(); guideScore_->setTextFormat(Qt::RichText); guideScore_->setWordWrap(true);
+            sCard->layout()->addWidget(guideScore_); l->addWidget(sCard); l->addStretch(); sc->setWidget(w); pages_->addWidget(sc);
+        }
         rl->addWidget(pages_); root->addWidget(rc); statusBar()->showMessage("FraudShield ready."); switchPage(0, "Network Overview & Risk Dashboard");
     }
 
+    void updateGuide() {
+        if (guideLbls_.size() < 6 || !guideScore_) return;
+        const fs::FraudConfig& c = engine_.config();
+        QString lo = moneyQ(c.reportingLimit * c.structuringMinPct / 100.0), hi = moneyQ(c.reportingLimit * c.structuringMaxPct / 100.0);
+        guideLbls_[0]->setText(QString("<b>Idea:</b> money leaves an account and comes back to it through other accounts (A \u2192 B \u2192 C \u2192 A), a classic laundering loop.<br>"
+            "<b>How:</b> when a new transaction U \u2192 V arrives, a DFS (using a Stack) starts at V and tries to reach U. If it can, a closed loop exists. Every transaction on the loop is marked red in the graph and ledger.<br>"
+            "<b>Points:</b> +%1 &nbsp;|&nbsp; <b>Cost:</b> O(V + E)").arg(c.pointsCircular));
+        guideLbls_[1]->setText(QString("<b>Idea:</b> one account suddenly pays many different accounts (mule distribution).<br>"
+            "<b>How:</b> each sender keeps a Deque of its last outgoing transactions. Old entries are popped from the front; the distinct receivers inside the window are counted with a HashTable.<br>"
+            "<b>Trigger now:</b> \u2265 %1 different receivers within %2 minutes. &nbsp;<b>Points:</b> +%3 (shared with Fan-In)").arg(c.fanOutThreshold).arg(c.fanWindowMinutes).arg(c.pointsFan));
+        guideLbls_[2]->setText(QString("<b>Idea:</b> many different accounts pay one account in a short time (collection / mule account).<br>"
+            "<b>How:</b> same sliding-window Deque, but on the incoming side of the receiver.<br>"
+            "<b>Trigger now:</b> \u2265 %1 different senders within %2 minutes. &nbsp;<b>Points:</b> +%3 (shared with Fan-Out)").arg(c.fanInThreshold).arg(c.fanWindowMinutes).arg(c.pointsFan));
+        guideLbls_[3]->setText(QString("<b>Idea:</b> splitting a large amount into several transfers just below the reporting limit to avoid detection.<br>"
+            "<b>How:</b> a 24-hour Deque per sender; transfers whose amount lies between %1% and %2% of the reporting limit are counted.<br>"
+            "<b>Trigger now:</b> \u2265 %3 transfers between %4 and %5 within %6 h (limit %7). &nbsp;<b>Points:</b> +%8")
+            .arg(c.structuringMinPct, 0, 'f', 0).arg(c.structuringMaxPct, 0, 'f', 0).arg(c.structuringMinCount).arg(lo, hi).arg(c.structuringWindowHours).arg(moneyQ(c.reportingLimit)).arg(c.pointsStructuring));
+        guideLbls_[4]->setText(QString("<b>Idea:</b> several \"different\" accounts are really one operator \u2014 they share a phone, address or device.<br>"
+            "<b>How:</b> accounts are indexed in HashTables by phone / address / device; accounts sharing a value are connected, and a DFS finds each connected cluster.<br>"
+            "<b>Cluster is risky if:</b> it has \u2265 3 accounts, OR shares a phone or device, OR any member already shows another signal. &nbsp;<b>Points:</b> +%1 per member").arg(c.pointsLinkedGroup));
+        guideLbls_[5]->setText(QString("<b>Idea:</b> money arrives and is forwarded almost immediately, so the account is only a pipe.<br>"
+            "<b>How:</b> when an account sends, the total it received in the window is summed from its incoming Deque.<br>"
+            "<b>Trigger now:</b> received \u2265 %1 within %2 min AND the outgoing transfer is \u2265 %3% of that total. &nbsp;<b>Points:</b> +%4")
+            .arg(moneyQ(c.rapidPassMinAmount)).arg(c.rapidPassWindowMinutes).arg(c.rapidPassRatioPct, 0, 'f', 0).arg(c.pointsRapidPass));
+        guideScore_->setText(QString("Each rule adds its points once per account. Fan-Out and Fan-In share one bucket. The total is capped at 100.<br>"
+            "<b style='color:#EF4444'>HIGH</b> = score &gt; %1 &nbsp;&nbsp; <b style='color:#F59E0B'>MEDIUM</b> = %2 to %1 &nbsp;&nbsp; <b style='color:#10B981'>LOW</b> = below %2.<br>"
+            "Every new pattern creates an alert in a FIFO queue; the investigator can Confirm (freezes the account), Escalate or Dismiss, and Undo the last action (Stack).")
+            .arg(c.highRiskThreshold).arg(c.mediumRiskThreshold));
+    }
     void syncConfigUI() {
         const fs::FraudConfig& c = engine_.config();
         cfgLim_->setValue(c.reportingLimit); cfgStruct_->setValue(c.structuringMinCount); cfgFanOut_->setValue(c.fanOutThreshold); cfgFanIn_->setValue(c.fanInThreshold);
@@ -513,7 +574,7 @@ class FraudShieldWindow : public QMainWindow {
         for (int i = txs.size() - 1; i >= 0; --i) {
             const fs::Transaction& t = txs[i]; if (flg && !t.isCycleEdge && t.flagSummary.empty()) continue;
             if (!q.isEmpty() && !qs(t.txId).toLower().contains(q) && !qs(t.fromId).toLower().contains(q) && !qs(t.toId).toLower().contains(q)) continue;
-            setRow(txTbl_, {qs(t.txId), qs(t.fromId), qs(t.toId), moneyQ(t.amount), qs(t.timestampStr), t.isCycleEdge ? "RED CYCLE" : "-", t.flagSummary.empty() ? "Normal" : qs(t.flagSummary)}, 5, t.isCycleEdge ? QColor("#EF4444") : QColor("#94A3B8"), t.isCycleEdge);
+            setRow(txTbl_, {qs(t.txId), qs(t.fromId), qs(t.toId), moneyQ(t.amount), qs(t.timestampStr), t.isCycleEdge ? "RED CYCLE" : "-", t.flagSummary.empty() ? "Normal" : qs(t.flagSummary)}, 5, t.isCycleEdge ? QColor("#EF4444") : QColor("#A8A2CF"), t.isCycleEdge);
         }
     }
     void refreshAnalysis() {
@@ -555,6 +616,13 @@ class FraudShieldWindow : public QMainWindow {
     void refreshAll(bool freshGraph = false) {
         kpiAcc_->setText(QString::number(engine_.accountCount())); kpiSusp_->setText(QString::number(engine_.suspiciousAccountCount()));
         kpiHigh_->setText(QString::number(engine_.highRiskCount())); kpiAlert_->setText(QString::number(engine_.pendingAlertCount()));
+        {
+            fs::DynArray<fs::Account> all = engine_.getRankedAccounts(false); int hi = 0, me = 0, lo = 0, fr = 0;
+            for (int i = 0; i < all.size(); ++i) { if (all[i].riskLevel == "HIGH") ++hi; else if (all[i].riskLevel == "MEDIUM") ++me; else ++lo; if (all[i].isFrozen) ++fr; }
+            kpiFrozen_->setText(QString::number(fr));
+            distLbl_->setText(QString("<span style='color:#A8A2CF'>Risk distribution &nbsp;</span> <b style='color:#EF4444'>● HIGH %1</b> &nbsp;&nbsp; <b style='color:#F59E0B'>● MEDIUM %2</b> &nbsp;&nbsp; <b style='color:#10B981'>● LOW %3</b>").arg(hi).arg(me).arg(lo));
+            updateGuide();
+        }
         topPill_->setText(QString("%1 Accounts | %2 Tx | %3 Pending").arg(engine_.accountCount()).arg(engine_.transactionCount()).arg(engine_.pendingAlertCount()));
         QString pf = txFromIn_->currentText(), pt = txToIn_->currentText(); txFromIn_->clear(); txToIn_->clear();
         fs::DynArray<fs::Account> ac = engine_.getRankedAccounts(false);
