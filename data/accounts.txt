@@ -1,0 +1,17 @@
+# account_id,name,phone,address,device_id,balance,is_frozen
+ACC-1001,Ayesha Siddiqui,0300-4411220,F-10 Markaz Islamabad,DEV-881A,4800000.00,0
+ACC-1002,Bilal Ahmed,0321-7788991,G-9/4 Islamabad,DEV-992B,3105000.00,0
+ACC-1003,Zainab Tariq,0333-5522114,Bahria Phase 4 Rawalpindi,DEV-304C,6200000.00,0
+ACC-1004,Usman Raza,0300-4411220,F-10 Markaz Islamabad,DEV-881A,190000.00,0
+ACC-1005,Hamza Malik,0345-6120987,DHA Phase 2 Islamabad,DEV-881A,275000.00,0
+ACC-1006,Sanaullah Khan,0312-9098765,Satellite Town Rwp,DEV-512D,890000.00,0
+ACC-1007,Mahnoor Fatima,0301-1122334,Blue Area Islamabad,DEV-617E,540000.00,0
+ACC-1008,Daniyal Qureshi,0302-2233445,Gulberg Lahore,DEV-720F,410000.00,0
+ACC-1009,Hira Naveed,0303-3344556,Model Town Lahore,DEV-815G,230000.00,0
+ACC-1010,Kamran Javed,0304-4455667,Clifton Karachi,DEV-901H,360000.00,0
+ACC-1011,Nida Farooq,0305-5566778,E-11/2 Islamabad,DEV-102J,185000.00,0
+ACC-1012,Saad Mehmood,0306-6677889,Chaklala Scheme 3,DEV-203K,295000.00,0
+ACC-1013,Fariha Aslam,0307-7788990,I-8/3 Islamabad,DEV-304L,170000.00,0
+ACC-1014,Taimoor Haider,0308-8899001,Peshawar Road Rwp,DEV-405M,255000.00,0
+ACC-1015,Raza Merchant Hub,0309-9900112,Saddar Commercial,DEV-506N,950000.00,0
+ACC-1016,Shell Holding Co,0311-1212121,Industrial Zone I-9,DEV-607P,1250000.00,0

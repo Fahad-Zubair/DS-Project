@@ -1,0 +1,19 @@
+# FraudShield Risk Scoring & Threshold Configuration
+reporting_limit=100000
+structuring_min_pct=90
+structuring_max_pct=99
+structuring_min_count=3
+structuring_window_hours=24
+fan_out_threshold=10
+fan_in_threshold=10
+fan_window_minutes=60
+rapid_passthrough_window_minutes=60
+rapid_passthrough_min_amount=50000
+rapid_passthrough_ratio_pct=85
+points_circular=40
+points_fan=25
+points_structuring=15
+points_linked_group=15
+points_rapid_passthrough=15
+high_risk_threshold=70
+medium_risk_threshold=40
