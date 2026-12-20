@@ -215,17 +215,17 @@ public:
 // Domain Models
 struct FraudConfig {
     double reportingLimit = 100000.0, structuringMinPct = 90.0, structuringMaxPct = 99.0, rapidPassMinAmount = 50000.0, rapidPassRatioPct = 85.0;
-    int structuringMinCount = 3, structuringWindowHours = 24, fanOutThreshold = 10, fanInThreshold = 10, fanWindowMinutes = 60, rapidPassWindowMinutes = 60;
-    int pointsCircular = 40, pointsFan = 25, pointsStructuring = 15, pointsLinkedGroup = 15, pointsRapidPass = 15, highRiskThreshold = 70, mediumRiskThreshold = 40;
+    int structuringMinCount = 3, structuringWindowHours = 24, fanOutThreshold = 5, fanInThreshold = 5, fanWindowMinutes = 60, rapidPassWindowMinutes = 60;
+    int pointsCircular = 15, pointsFan = 25, pointsStructuring = 40, pointsLinkedGroup = 15, pointsRapidPass = 15, highRiskThreshold = 70, mediumRiskThreshold = 40, pointsReceiver = 10;
 };
 struct WindowTx { std::string txId, counterpartyId; double amount = 0.0; long long epochSec = 0; };
 struct Account {
     std::string id, name, phone, address, deviceId; double balance = 0.0; bool isFrozen = false;
-    bool hasCircular = false, hasFanOut = false, hasFanIn = false, hasStructuring = false, hasLinkedGroup = false, hasRapidPassThrough = false;
+    bool hasCircular = false, hasFanOut = false, hasFanIn = false, hasStructuring = false, hasLinkedGroup = false, hasRapidPassThrough = false, hasSuspiciousReceipt = false;
     int riskScore = 0, linkedGroupId = -1; std::string riskLevel = "LOW";
     Deque<WindowTx> outWindow1h, inWindow1h, structWindow24h;
     void resetRiskSignals() {
-        hasCircular = hasFanOut = hasFanIn = hasStructuring = hasLinkedGroup = hasRapidPassThrough = false;
+        hasCircular = hasFanOut = hasFanIn = hasStructuring = hasLinkedGroup = hasRapidPassThrough = hasSuspiciousReceipt = false;
         riskScore = 0; linkedGroupId = -1; riskLevel = "LOW"; outWindow1h.clear(); inWindow1h.clear(); structWindow24h.clear();
     }
 };
@@ -336,6 +336,7 @@ class FraudEngine {
         HashTable<std::string, bool> uRec(31); DynArray<WindowTx> ol = s->outWindow1h.toArray();
         for (int i = 0; i < ol.size(); ++i) uRec.put(ol[i].counterpartyId, true);
         if (uRec.size() >= config_.fanOutThreshold) {
+            for (int i = 0; i < ol.size(); ++i) if (Account* ra = accounts_.get(ol[i].counterpartyId)) ra->hasSuspiciousReceipt = true;
             s->hasFanOut = true; addFlag(tx, "Fan-Out"); DynArray<std::string> inv = uRec.keys(); inv.pushBack(s->id);
             addPatternAndAlert("FANOUT:" + s->id, "Fan-Out", s->id, s->id + " paid " + std::to_string(uRec.size()) + " accounts in " + std::to_string(config_.fanWindowMinutes) + "m", inv, tx.timestampStr, config_.pointsFan);
         }
@@ -351,13 +352,14 @@ class FraudEngine {
         DynArray<WindowTx> sl = s->structWindow24h.toArray(); int nCnt = 0; double nSum = 0.0;
         for (int i = 0; i < sl.size(); ++i) if (sl[i].amount >= lo && sl[i].amount <= hi) { ++nCnt; nSum += sl[i].amount; }
         if (nCnt >= config_.structuringMinCount) {
+            for (int i = 0; i < sl.size(); ++i) if (sl[i].amount >= lo && sl[i].amount <= hi) if (Account* ra = accounts_.get(sl[i].counterpartyId)) ra->hasSuspiciousReceipt = true;
             s->hasStructuring = true; addFlag(tx, "Structuring"); DynArray<std::string> inv; inv.pushBack(s->id);
             addPatternAndAlert("STRUCT:" + s->id, "Structuring", s->id, s->id + " made " + std::to_string(nCnt) + " transfers (" + formatMoney(nSum) + ") near " + formatMoney(config_.reportingLimit), inv, tx.timestampStr, config_.pointsStructuring);
         }
         DynArray<WindowTx> rin = s->inWindow1h.toArray(); double inTot = 0.0; std::string src;
         for (int i = 0; i < rin.size(); ++i) if (tx.epochSec - rin[i].epochSec >= 0 && tx.epochSec - rin[i].epochSec <= rw) { inTot += rin[i].amount; if (src.empty()) src = rin[i].counterpartyId; }
         if (inTot >= config_.rapidPassMinAmount && tx.amount >= inTot * (config_.rapidPassRatioPct / 100.0)) {
-            s->hasRapidPassThrough = true; addFlag(tx, "Rapid Pass-Through"); DynArray<std::string> inv; if (!src.empty()) inv.pushBack(src); inv.pushBack(s->id); inv.pushBack(tx.toId);
+            r->hasSuspiciousReceipt = true; s->hasRapidPassThrough = true; addFlag(tx, "Rapid Pass-Through"); DynArray<std::string> inv; if (!src.empty()) inv.pushBack(src); inv.pushBack(s->id); inv.pushBack(tx.toId);
             addPatternAndAlert("PASS:" + s->id, "Rapid Pass-Through", s->id, s->id + " received " + formatMoney(inTot) + " and forwarded " + formatMoney(tx.amount) + " to " + tx.toId, inv, tx.timestampStr, config_.pointsRapidPass);
         }
     }
@@ -406,7 +408,7 @@ class FraudEngine {
     void recomputeRiskScores() {
         DynArray<std::string> ids = accounts_.keys();
         for (int i = 0; i < ids.size(); ++i) if (Account* a = accounts_.get(ids[i])) {
-            int sc = (a->hasCircular ? config_.pointsCircular : 0) + ((a->hasFanOut || a->hasFanIn) ? config_.pointsFan : 0) + (a->hasStructuring ? config_.pointsStructuring : 0) + (a->hasLinkedGroup ? config_.pointsLinkedGroup : 0) + (a->hasRapidPassThrough ? config_.pointsRapidPass : 0);
+            int sc = (a->hasCircular ? config_.pointsCircular : 0) + ((a->hasFanOut || a->hasFanIn) ? config_.pointsFan : 0) + (a->hasStructuring ? config_.pointsStructuring : 0) + (a->hasLinkedGroup ? config_.pointsLinkedGroup : 0) + (a->hasRapidPassThrough ? config_.pointsRapidPass : 0) + (a->hasSuspiciousReceipt ? config_.pointsReceiver : 0);
             a->riskScore = fsMin(100, sc);
             a->riskLevel = a->riskScore > config_.highRiskThreshold ? "HIGH" : (a->riskScore >= config_.mediumRiskThreshold ? "MEDIUM" : "LOW");
         }
@@ -428,7 +430,7 @@ public:
                 else if (k == "rapid_passthrough_window_minutes") config_.rapidPassWindowMinutes = std::stoi(v); else if (k == "rapid_passthrough_min_amount") config_.rapidPassMinAmount = std::stod(v);
                 else if (k == "rapid_passthrough_ratio_pct") config_.rapidPassRatioPct = std::stod(v); else if (k == "points_circular") config_.pointsCircular = std::stoi(v);
                 else if (k == "points_fan") config_.pointsFan = std::stoi(v); else if (k == "points_structuring") config_.pointsStructuring = std::stoi(v);
-                else if (k == "points_linked_group") config_.pointsLinkedGroup = std::stoi(v); else if (k == "points_rapid_passthrough") config_.pointsRapidPass = std::stoi(v);
+                else if (k == "points_receiver") config_.pointsReceiver = std::stoi(v); else if (k == "points_linked_group") config_.pointsLinkedGroup = std::stoi(v); else if (k == "points_rapid_passthrough") config_.pointsRapidPass = std::stoi(v);
                 else if (k == "high_risk_threshold") config_.highRiskThreshold = std::stoi(v); else if (k == "medium_risk_threshold") config_.mediumRiskThreshold = std::stoi(v);
             } catch (...) {}
         }
@@ -440,7 +442,7 @@ public:
           << "\nstructuring_min_count=" << config_.structuringMinCount << "\nstructuring_window_hours=" << config_.structuringWindowHours << "\nfan_out_threshold=" << config_.fanOutThreshold << "\nfan_in_threshold=" << config_.fanInThreshold
           << "\nfan_window_minutes=" << config_.fanWindowMinutes << "\nrapid_passthrough_window_minutes=" << config_.rapidPassWindowMinutes << "\nrapid_passthrough_min_amount=" << config_.rapidPassMinAmount
           << "\nrapid_passthrough_ratio_pct=" << config_.rapidPassRatioPct << "\npoints_circular=" << config_.pointsCircular << "\npoints_fan=" << config_.pointsFan << "\npoints_structuring=" << config_.pointsStructuring
-          << "\npoints_linked_group=" << config_.pointsLinkedGroup << "\npoints_rapid_passthrough=" << config_.pointsRapidPass << "\nhigh_risk_threshold=" << config_.highRiskThreshold << "\nmedium_risk_threshold=" << config_.mediumRiskThreshold << "\n";
+          << "\npoints_receiver=" << config_.pointsReceiver << "\npoints_linked_group=" << config_.pointsLinkedGroup << "\npoints_rapid_passthrough=" << config_.pointsRapidPass << "\nhigh_risk_threshold=" << config_.highRiskThreshold << "\nmedium_risk_threshold=" << config_.mediumRiskThreshold << "\n";
         return true;
     }
     bool addAccount(const Account& in, std::string& err) {
@@ -597,29 +599,36 @@ public:
     }
     void generateRealisticDemoDataset() {
         clearAllData();
+        // 14 accounts / 22 transactions: small enough for a clean graph, rich enough to show every pattern and every risk tier.
         struct Seed { const char *id, *nm, *ph, *ad, *dv; double bal; } s[] = {
             {"ACC-1001","Ayesha Siddiqui","0300-4411220","F-10 Islamabad","DEV-881A",480000},{"ACC-1002","Bilal Ahmed","0321-7788991","G-9/4 Islamabad","DEV-992B",315000},
-            {"ACC-1003","Zainab Tariq","0333-5522114","Bahria Ph4 Rwp","DEV-304C",620000},{"ACC-1004","Usman Raza","0300-4411220","F-10 Islamabad","DEV-881A",190000},
+            {"ACC-1003","Zainab Tariq","0300-4411220","Bahria Ph4 Rwp","DEV-304C",620000},{"ACC-1004","Usman Raza","0300-4411220","F-10 Islamabad","DEV-881A",190000},
             {"ACC-1005","Hamza Malik","0345-6120987","DHA Ph2 Isl","DEV-881A",275000},{"ACC-1006","Sanaullah Khan","0312-9098765","Sat Town Rwp","DEV-512D",890000},
-            {"ACC-1007","Mahnoor Fatima","0301-1122334","Blue Area Isl","DEV-617E",540000},{"ACC-1008","Daniyal Qureshi","0302-2233445","Gulberg Lhr","DEV-720F",410000},
+            {"ACC-1007","Mahnoor Fatima","0301-1122334","Blue Area Isl","DEV-617E",540000},{"ACC-1008","Daniyal Qureshi","0312-9098765","Gulberg Lhr","DEV-720F",410000},
             {"ACC-1009","Hira Naveed","0303-3344556","Model Town Lhr","DEV-815G",230000},{"ACC-1010","Kamran Javed","0304-4455667","Clifton Khi","DEV-901H",360000},
-            {"ACC-1011","Nida Farooq","0305-5566778","E-11/2 Isl","DEV-102J",185000},{"ACC-1012","Saad Mehmood","0306-6677889","Chaklala Sch3","DEV-203K",295000},
-            {"ACC-1013","Fariha Aslam","0307-7788990","I-8/3 Isl","DEV-304L",170000},{"ACC-1014","Taimoor Haider","0308-8899001","Peshawar Rd","DEV-405M",255000},
-            {"ACC-1015","Raza Merchant Hub","0309-9900112","Saddar Comm","DEV-506N",950000},{"ACC-1016","Shell Holding Co","0311-1212121","Ind Zone I-9","DEV-607P",1250000}
+            {"ACC-1011","Raza Merchant Hub","0309-9900112","Saddar Comm","DEV-506N",950000},{"ACC-1012","Shell Holding Co","0311-1212121","Ind Zone I-9","DEV-506N",1250000},
+            {"ACC-1013","Imran Sheikh","0310-1313131","Johar Town Lhr","DEV-718Q",205000},{"ACC-1014","Sadia Butt","0313-1414141","E-11/2 Isl","DEV-819R",330000}
         };
-        for (int i = 0; i < 16; ++i) { Account a; a.id = s[i].id; a.name = s[i].nm; a.phone = s[i].ph; a.address = s[i].ad; a.deviceId = s[i].dv; a.balance = s[i].bal; accounts_.put(a.id, a); graph_.ensureNode(a.id); }
+        for (int i = 0; i < 14; ++i) { Account a; a.id = s[i].id; a.name = s[i].nm; a.phone = s[i].ph; a.address = s[i].ad; a.deviceId = s[i].dv; a.balance = s[i].bal; accounts_.put(a.id, a); graph_.ensureNode(a.id); }
         auto ptx = [&](const std::string& id, const std::string& fr, const std::string& to, double amt, const std::string& ts) { long long ep = 0; std::string e; if (parseTimestamp(ts, ep, e)) { txIds_.put(id, true); transactions_.pushBack(Transaction{id, fr, to, amt, ts, ep, false, ""}); } };
-        ptx("TX-1001","ACC-1007","ACC-1008",14500,"2026-11-10 09:10:00"); ptx("TX-1002","ACC-1008","ACC-1009",8200,"2026-11-10 09:25:00");
-        ptx("TX-1003","ACC-1010","ACC-1011",21000,"2026-11-10 10:05:00"); ptx("TX-1004","ACC-1012","ACC-1013",12000,"2026-11-10 10:30:00");
+        // Clean everyday traffic (stays at score 0)
+        ptx("TX-1001","ACC-1013","ACC-1014",6500,"2026-11-10 09:40:00");
+        // Circular loop + pass-through (HIGH ring)
         ptx("TX-2001","ACC-1001","ACC-1002",85000,"2026-11-10 11:15:00"); ptx("TX-2002","ACC-1002","ACC-1003",84000,"2026-11-10 11:28:00"); ptx("TX-2003","ACC-1003","ACC-1001",83000,"2026-11-10 11:42:00");
-        ptx("TX-3001","ACC-1004","ACC-1016",94000,"2026-11-10 12:00:00"); ptx("TX-3002","ACC-1004","ACC-1015",97500,"2026-11-10 14:15:00"); ptx("TX-3003","ACC-1004","ACC-1016",98500,"2026-11-10 16:40:00");
-        const char* ft[10] = {"ACC-1007","ACC-1008","ACC-1009","ACC-1010","ACC-1011","ACC-1012","ACC-1013","ACC-1014","ACC-1015","ACC-1005"};
-        const char* fs[10] = {"ACC-1001","ACC-1002","ACC-1003","ACC-1004","ACC-1005","ACC-1007","ACC-1008","ACC-1009","ACC-1010","ACC-1011"};
-        for (int i = 0; i < 10; ++i) {
-            std::ostringstream t1, t2; t1 << "2026-11-10 17:" << std::setw(2) << std::setfill('0') << (i * 4 + 2) << ":00"; ptx("TX-400" + std::to_string(i + 1), "ACC-1006", ft[i], 15000 + i * 500, t1.str());
-            t2 << "2026-11-10 18:" << std::setw(2) << std::setfill('0') << (i * 3 + 5) << ":00"; ptx("TX-500" + std::to_string(i + 1), fs[i], "ACC-1015", 18000 + i * 400, t2.str());
+        ptx("TX-2004","ACC-1001","ACC-1004",80000,"2026-11-10 11:50:00");
+        // Structuring just under the reporting limit, via a shell company
+        ptx("TX-3001","ACC-1004","ACC-1012",94000,"2026-11-10 12:00:00"); ptx("TX-3002","ACC-1004","ACC-1011",97500,"2026-11-10 14:15:00"); ptx("TX-3003","ACC-1004","ACC-1012",98500,"2026-11-10 16:40:00");
+        // Rapid pass-through chain: shell -> mule -> cash-out
+        ptx("TX-4001","ACC-1012","ACC-1005",96000,"2026-11-10 17:05:00"); ptx("TX-4002","ACC-1005","ACC-1010",91000,"2026-11-10 17:20:00");
+        // The shell company itself keeps splitting just-under-limit payouts (structuring)
+        ptx("TX-4003","ACC-1012","ACC-1010",93000,"2026-11-10 17:35:00"); ptx("TX-4004","ACC-1012","ACC-1009",97000,"2026-11-10 18:40:00");
+        // Fan-out: one sender pays 5 different accounts within an hour; Fan-in: 5 senders pay one hub within an hour
+        const char* fo[5] = {"ACC-1007","ACC-1008","ACC-1009","ACC-1010","ACC-1005"};
+        const char* fi[5] = {"ACC-1007","ACC-1008","ACC-1009","ACC-1010","ACC-1014"};
+        for (int i = 0; i < 5; ++i) {
+            std::ostringstream t1, t2; t1 << "2026-11-10 17:" << std::setw(2) << std::setfill('0') << (i * 6 + 22) << ":00"; ptx("TX-500" + std::to_string(i + 1), "ACC-1006", fo[i], 15000 + i * 500, t1.str());
+            t2 << "2026-11-10 18:" << std::setw(2) << std::setfill('0') << (i * 5 + 5) << ":00"; ptx("TX-600" + std::to_string(i + 1), fi[i], "ACC-1011", 18000 + i * 400, t2.str());
         }
-        ptx("TX-6001","ACC-1016","ACC-1005",120000,"2026-11-10 19:05:00"); ptx("TX-6002","ACC-1005","ACC-1001",112000,"2026-11-10 19:17:00");
         reanalyzeAll(true);
     }
     static DynArray<TestResult> runAllUnitTests() {
@@ -632,10 +641,12 @@ public:
         { FraudEngine e; std::string err; Account a1; a1.id = "A1"; a1.name = "U1"; a1.balance = 50000; Account a2 = a1; a2.id = "A2"; e.addAccount(a1, err); e.addAccount(a2, err);
           bool ok = !e.addTransaction("T1","A1","X",100,"2026-11-10 10:00:00",err) && !e.addTransaction("T2","A1","A1",100,"2026-11-10 10:00:00",err) && !e.addTransaction("T3","A1","A2",-5,"2026-11-10 10:00:00",err) && !e.addTransaction("T4","A1","A2",100,"2026-02-30 10:00:00",err) && e.addTransaction("T5","A1","A2",500,"2026-11-10 10:00:00",err) && !e.addTransaction("T5","A1","A2",500,"2026-11-10 10:05:00",err);
           add("Input Validation & Edge Cases", ok, "Rejected unknown, self, <=0, bad date, dup ID"); }
-        { FraudEngine e; e.generateRealisticDemoDataset(); const Account *a1 = e.findAccount("ACC-1001"), *a4 = e.findAccount("ACC-1004"), *a6 = e.findAccount("ACC-1006"), *a15 = e.findAccount("ACC-1015"), *a5 = e.findAccount("ACC-1005");
+        { FraudEngine e; e.generateRealisticDemoDataset(); const Account *a1 = e.findAccount("ACC-1001"), *a4 = e.findAccount("ACC-1004"), *a6 = e.findAccount("ACC-1006"), *a15 = e.findAccount("ACC-1011"), *a5 = e.findAccount("ACC-1005");
           int pre = e.pendingAlertCount(); std::string err, rid, fid = e.peekNextAlert() ? e.peekNextAlert()->alertId : "";
           bool ok = a1 && a1->hasCircular && a1->hasLinkedGroup && a4 && a4->hasStructuring && a6 && a6->hasFanOut && a15 && a15->hasFanIn && a5 && a5->hasRapidPassThrough && e.reviewNextAlert("CONFIRMED_FRAUD", "ok", err) && e.undoLastReview(rid, err) && rid == fid && e.pendingAlertCount() == pre;
           add("End-to-End Pipeline & Undo", ok, "All 6 patterns + FIFO Queue + LIFO Undo"); }
+        { FraudEngine e; e.generateRealisticDemoDataset(); const Account *r7 = e.findAccount("ACC-1007"), *r16 = e.findAccount("ACC-1012"), *r17 = e.findAccount("ACC-1013"); const int p = e.config().pointsReceiver;
+          add("Receiver Scoring", p > 0 && r7 && r7->hasSuspiciousReceipt && r7->riskScore >= p && r16 && r16->hasSuspiciousReceipt && r17 && !r17->hasSuspiciousReceipt && r17->riskScore == 0, "Fan-out/structuring/pass-through receivers scored; clean = 0"); }
         { FraudEngine c; std::string err; Account c1; c1.id = "C1"; c1.name = "Clean1"; c1.balance = 10000; Account c2 = c1; c2.id = "C2"; c.addAccount(c1, err); c.addAccount(c2, err); c.addTransaction("TC1","C1","C2",2500,"2026-11-10 09:00:00",err);
           add("Clean Data (Zero False Positives)", c.suspiciousAccountCount() == 0 && c.pendingAlertCount() == 0, "Normal transfer -> 0 alerts"); }
         return res;

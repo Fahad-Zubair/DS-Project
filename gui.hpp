@@ -51,6 +51,9 @@ inline QString buildAppStyleSheet() {
         QScrollBar::handle:horizontal:hover { background:#6D28D9; }
         QScrollBar::add-line, QScrollBar::sub-line { width:0; height:0; }
         QScrollBar::add-page, QScrollBar::sub-page { background:transparent; }
+        QCheckBox { color:#EDE9FE; spacing:7px; background:transparent; }
+        QCheckBox::indicator { width:15px; height:15px; border:1px solid #3B3470; border-radius:4px; background:#15122E; }
+        QCheckBox::indicator:checked { background:#7C3AED; border-color:#A78BFA; }
         QWidget#ScrollBody { background:#0D0B1F; }
         QStatusBar { background:#15122E; color:#A8A2CF; border-top:1px solid #2A2452; }
     )";
@@ -64,7 +67,7 @@ class NetworkGraphWidget : public QWidget {
     const fs::FraudEngine* engine_ = nullptr;
     fs::DynArray<VNode> nodes_; fs::DynArray<VEdge> edges_;
     fs::HashTable<std::string, int> idToIdx_; fs::HashTable<std::string, QPointF> savedPos_;
-    bool suspOnly_ = false, showAmt_ = false, panning_ = false;
+    bool suspOnly_ = false, showAmt_ = false, panning_ = false, needFit_ = true;
     std::string selId_, hovId_; double zoom_ = 1.0; QPointF pan_{0, 0}, lastMouse_; int dragIdx_ = -1;
 
     QPointF toScreen(double wx, double wy) const { return {width() * 0.5 + pan_.x() + wx * zoom_, height() * 0.5 + pan_.y() + wy * zoom_}; }
@@ -84,7 +87,14 @@ public:
     void setShowAmounts(bool b) { showAmt_ = b; update(); }
     void setSelectedAccount(const std::string& id) { selId_ = id; update(); }
     void zoomBy(double f) { zoom_ = fs::fsMax(0.35, fs::fsMin(2.8, zoom_ * f)); update(); }
-    void resetView() { zoom_ = 1.0; pan_ = {0, 0}; update(); }
+    void fitNow() {
+        double mnx = 1e9, mny = 1e9, mxx = -1e9, mxy = -1e9; int c = 0;
+        for (int i = 0; i < nodes_.size(); ++i) if (nodes_[i].vis) { ++c; mnx = fs::fsMin(mnx, nodes_[i].x); mxx = fs::fsMax(mxx, nodes_[i].x); mny = fs::fsMin(mny, nodes_[i].y); mxy = fs::fsMax(mxy, nodes_[i].y); }
+        if (!c) { zoom_ = 1.0; pan_ = {0, 0}; return; }
+        double bw = mxx - mnx + 130.0, bh = mxy - mny + 200.0;
+        zoom_ = fs::fsMax(0.35, fs::fsMin(1.4, fs::fsMin(width() / bw, height() / bh))); pan_ = QPointF(-(mnx + mxx) * 0.5 * zoom_, -(mny + mxy) * 0.5 * zoom_ - 22.0);
+    }
+    void resetView() { needFit_ = true; update(); }
     void applyCircularLayout() {
         int vc = 0; for (int i = 0; i < nodes_.size(); ++i) if (nodes_[i].vis) ++vc; if (!vc) return;
         double rad = fs::fsMax(155.0, vc * 17.5);
@@ -92,7 +102,7 @@ public:
             double ang = (6.28318530718 * k++) / vc - 1.5707963;
             nodes_[i].x = rad * std::cos(ang); nodes_[i].y = rad * std::sin(ang); savedPos_.put(nodes_[i].id, QPointF(nodes_[i].x, nodes_[i].y));
         }
-        update();
+        needFit_ = true; update();
     }
     void runForceRelaxation(int iters = 100) {
         int n = nodes_.size(); if (n <= 1) return;
@@ -114,7 +124,7 @@ public:
                 nodes_[i].x += nodes_[i].vx; nodes_[i].y += nodes_[i].vy; savedPos_.put(nodes_[i].id, QPointF(nodes_[i].x, nodes_[i].y));
             }
         }
-        update();
+        needFit_ = true; update();
     }
     void rebuildFromEngine(bool fresh) {
         if (fresh) savedPos_.clear(); nodes_.clear(); edges_.clear(); idToIdx_.clear(); if (!engine_) { update(); return; }
@@ -144,19 +154,23 @@ public:
             if (int* ex = pairIdx.get(key)) { edges_[*ex].amount += allE[i].amount; if (allE[i].isCycleEdge) edges_[*ex].isCycle = true; }
             else { pairIdx.put(key, edges_.size()); edges_.pushBack(VEdge{*u, *v, allE[i].amount, allE[i].isCycleEdge}); }
         }
-        if (needLay && vc > 1) runForceRelaxation(90); else update();
+        if (needLay) needFit_ = true; if (needLay && vc > 1) runForceRelaxation(90); else update();
     }
 signals:
     void accountSelected(const QString& accountId);
 protected:
     void paintEvent(QPaintEvent*) override {
+        if (needFit_ && width() > 200) { fitNow(); needFit_ = false; }
         QPainter p(this); p.setRenderHint(QPainter::Antialiasing, true); p.fillRect(rect(), QColor("#0A0818"));
         p.setPen(QPen(QColor("#17133A"), 1));
         for (int x = 0; x < width(); x += 36) p.drawLine(x, 0, x, height()); for (int y = 0; y < height(); y += 36) p.drawLine(0, y, width(), y);
         if (nodes_.empty()) { p.setPen(QColor("#7C76A8")); p.drawText(rect(), Qt::AlignCenter, "No accounts loaded."); return; }
         auto hasRev = [&](int u, int v) { for (int i = 0; i < edges_.size(); ++i) if (edges_[i].u == v && edges_[i].v == u) return true; return false; };
-        for (int pass = 0; pass < 2; ++pass) for (int i = 0; i < edges_.size(); ++i) {
-            const VEdge& e = edges_[i]; if (e.isCycle != (pass == 1) || !nodes_[e.u].vis || !nodes_[e.v].vis) continue;
+        int nHi = 0; if (!selId_.empty()) for (int i = 0; i < edges_.size(); ++i) if (nodes_[edges_[i].u].id == selId_ || nodes_[edges_[i].v].id == selId_) ++nHi;
+        for (int pass = 0; pass < 3; ++pass) for (int i = 0; i < edges_.size(); ++i) {
+            const VEdge& e = edges_[i]; if (!nodes_[e.u].vis || !nodes_[e.v].vis) continue;
+            bool hi = !selId_.empty() && (nodes_[e.u].id == selId_ || nodes_[e.v].id == selId_), dim = !selId_.empty() && !hi;
+            if ((hi ? 2 : (e.isCycle ? 1 : 0)) != pass) continue;
             QPointF p1 = toScreen(nodes_[e.u].x, nodes_[e.u].y), p2 = toScreen(nodes_[e.v].x, nodes_[e.v].y);
             double dx = p2.x() - p1.x(), dy = p2.y() - p1.y(), d = std::sqrt(dx * dx + dy * dy); if (d < 1.0) continue;
             double ux = dx / d, uy = dy / d, r1 = (nodes_[e.u].riskLevel == "HIGH" ? 24.0 : 20.0) * fs::fsMax(0.75, zoom_), r2 = (nodes_[e.v].riskLevel == "HIGH" ? 24.0 : 20.0) * fs::fsMax(0.75, zoom_);
@@ -164,22 +178,25 @@ protected:
             QPointF mid((p1.x() + p2.x()) * 0.5 - uy * off, (p1.y() + p2.y()) * 0.5 + ux * off), sp(p1.x() + ux * r1, p1.y() + uy * r1);
             QPointF dv = crv ? (p2 - mid) : QPointF(dx, dy); double dl = std::sqrt(dv.x() * dv.x() + dv.y() * dv.y()); if (dl < 1.0) continue;
             double ax = dv.x() / dl, ay = dv.y() / dl; QPointF ep(p2.x() - ax * (r2 + 3.0), p2.y() - ay * (r2 + 3.0));
-            bool hi = !selId_.empty() && (nodes_[e.u].id == selId_ || nodes_[e.v].id == selId_);
             auto drawE = [&](const QPen& pen) { p.setPen(pen); if (crv) { QPainterPath gp; gp.moveTo(sp); gp.quadTo(mid, ep); p.drawPath(gp); } else p.drawLine(sp, ep); };
-            if (e.isCycle) { drawE(QPen(QColor(239, 68, 68, 70), 6.0)); drawE(QPen(QColor("#EF4444"), hi ? 3.0 : 2.4)); }
-            else drawE(QPen(hi ? QColor("#38BDF8") : QColor(100, 116, 139, 135), hi ? 2.2 : 1.3));
+            if (hi) { drawE(QPen(QColor(56, 189, 248, 70), 7.0)); drawE(QPen(QColor("#38BDF8"), 2.8)); }
+            else if (e.isCycle) { drawE(QPen(QColor(239, 68, 68, dim ? 25 : 70), 6.0)); drawE(QPen(dim ? QColor(239, 68, 68, 90) : QColor("#EF4444"), 2.4)); }
+            else drawE(QPen(dim ? QColor(124, 118, 168, 45) : QColor(124, 118, 168, 135), 1.3));
             double as = e.isCycle ? 9.0 : 7.0; QPolygonF ah;
             ah << ep << QPointF(ep.x() - ax * as + ay * as * 0.5, ep.y() - ay * as - ax * as * 0.5) << QPointF(ep.x() - ax * as - ay * as * 0.5, ep.y() - ay * as + ax * as * 0.5);
-            p.setBrush(e.isCycle ? QColor("#EF4444") : (hi ? QColor("#38BDF8") : QColor("#7C76A8"))); p.setPen(Qt::NoPen); p.drawPolygon(ah); p.setBrush(Qt::NoBrush);
-            if (showAmt_ || (hi && zoom_ >= 0.85)) {
+            p.setBrush(hi ? QColor("#38BDF8") : (e.isCycle ? (dim ? QColor(239, 68, 68, 90) : QColor("#EF4444")) : (dim ? QColor(124, 118, 168, 70) : QColor("#7C76A8")))); p.setPen(Qt::NoPen); p.drawPolygon(ah); p.setBrush(Qt::NoBrush);
+            if (showAmt_ || (hi && nHi <= 6 && zoom_ >= 0.85)) {
                 QPointF lp = crv ? QPointF((sp.x() + 2 * mid.x() + ep.x()) * 0.25, (sp.y() + 2 * mid.y() + ep.y()) * 0.25) : QPointF((sp.x() + ep.x()) * 0.5, (sp.y() + ep.y()) * 0.5);
                 p.setFont(QFont("Segoe UI", 8, QFont::DemiBold)); QString txt = moneyQ(e.amount); QRect br = p.fontMetrics().boundingRect(txt).adjusted(-4, -2, 4, 2); br.moveCenter(lp.toPoint());
-                p.setBrush(QColor(15, 23, 42, 220)); p.setPen(QPen(e.isCycle ? QColor("#EF4444") : QColor("#3B3470"), 1)); p.drawRoundedRect(br, 4, 4);
-                p.setPen(e.isCycle ? QColor("#FCA5A5") : QColor("#D4CFF0")); p.drawText(br, Qt::AlignCenter, txt); p.setBrush(Qt::NoBrush);
+                p.setBrush(QColor(15, 23, 42, 220)); p.setPen(QPen(hi ? QColor("#38BDF8") : (e.isCycle ? QColor("#EF4444") : QColor("#3B3470")), 1)); p.drawRoundedRect(br, 4, 4);
+                p.setPen(hi ? QColor("#E0F2FE") : (e.isCycle ? QColor("#FCA5A5") : QColor("#D4CFF0"))); p.drawText(br, Qt::AlignCenter, txt); p.setBrush(Qt::NoBrush);
             }
         }
         for (int i = 0; i < nodes_.size(); ++i) if (nodes_[i].vis) {
-            const VNode& n = nodes_[i]; QPointF c = toScreen(n.x, n.y); double r = (n.riskLevel == "HIGH" ? 23.0 : 19.0) * fs::fsMax(0.75, zoom_);
+            const VNode& n = nodes_[i]; QPointF c = toScreen(n.x, n.y);
+            bool isNb = selId_.empty() || n.id == selId_;
+            if (!isNb) for (int k = 0; k < edges_.size(); ++k) if ((edges_[k].u == i && nodes_[edges_[k].v].id == selId_) || (edges_[k].v == i && nodes_[edges_[k].u].id == selId_)) { isNb = true; break; }
+            p.setOpacity(isNb ? 1.0 : 0.3); double r = (n.riskLevel == "HIGH" ? 23.0 : 19.0) * fs::fsMax(0.75, zoom_);
             QColor fc = n.riskLevel == "HIGH" ? QColor("#991B1B") : (n.riskLevel == "MEDIUM" ? QColor("#92400E") : QColor("#064E3B"));
             QColor rc = n.riskLevel == "HIGH" ? QColor("#EF4444") : (n.riskLevel == "MEDIUM" ? QColor("#F59E0B") : QColor("#10B981"));
             bool sel = (n.id == selId_);
@@ -189,6 +206,7 @@ protected:
             p.setFont(QFont("Segoe UI", 8, QFont::DemiBold)); p.setPen(n.frozen ? QColor("#FCA5A5") : QColor("#EDE9FE"));
             p.drawText(QRectF(c.x() - 60, c.y() + r + 3, 120, 16), Qt::AlignCenter, qs(n.id) + (n.frozen ? " [FRZ]" : ""));
         }
+        p.setOpacity(1.0);
         p.setBrush(QColor(15, 23, 42, 220)); p.setPen(QPen(QColor("#2A2452"), 1)); p.drawRoundedRect(12, height() - 40, 450, 26, 6, 6);
         auto dot = [&](int x, QColor col, QString t) { p.setBrush(col); p.setPen(Qt::NoPen); p.drawEllipse(x, height() - 32, 10, 10); p.setPen(QColor("#D4CFF0")); p.setFont(QFont("Segoe UI", 8)); p.drawText(x + 14, height() - 23, t); };
         dot(22, "#EF4444", "High (>70)"); dot(112, "#F59E0B", "Med (40-70)"); dot(212, "#10B981", "Low (<40)");
@@ -253,7 +271,7 @@ class FraudShieldWindow : public QMainWindow {
     Q_OBJECT
     fs::FraudEngine engine_; std::string dataDir_ = "data", selId_;
     QStackedWidget* pages_ = nullptr; fs::DynArray<QPushButton*> navBtns_;
-    QLabel *topTitle_ = nullptr, *topPill_ = nullptr, *kpiAcc_ = nullptr, *kpiSusp_ = nullptr, *kpiHigh_ = nullptr, *kpiAlert_ = nullptr, *kpiFrozen_ = nullptr, *distLbl_ = nullptr, *guideScore_ = nullptr;
+    QLabel *topTitle_ = nullptr, *topPill_ = nullptr, *kpiAcc_ = nullptr, *kpiSusp_ = nullptr, *kpiHigh_ = nullptr, *kpiAlert_ = nullptr, *kpiFrozen_ = nullptr, *distLbl_ = nullptr, *guideScore_ = nullptr, *inspConn_ = nullptr;
     fs::DynArray<QLabel*> guideLbls_;
     NetworkGraphWidget* graph_ = nullptr;
     QLabel *inspName_ = nullptr, *inspBadge_ = nullptr, *inspMeta_ = nullptr, *inspFlags_ = nullptr, *inspWin_ = nullptr, *accHint_ = nullptr;
@@ -349,11 +367,11 @@ class FraudShieldWindow : public QMainWindow {
             auto* sp = new QSplitter(Qt::Horizontal);
             auto* gc = makeCard(); auto* gh = new QHBoxLayout();
             auto* gt = new QLabel("Live Transaction Network"); gt->setObjectName("SectionTitle");
-            auto* cSusp = new QCheckBox("Suspicious & Neighbors"); auto* cAmt = new QCheckBox("Amounts");
+            auto* cSusp = new QCheckBox("Suspicious && Neighbors"); auto* cAmt = new QCheckBox("Amounts");
             auto* bFrc = new QPushButton("Auto Layout"); auto* bCir = new QPushButton("Circle");
-            auto* bZp = new QPushButton("+"); bZp->setFixedWidth(28); auto* bZm = new QPushButton("-"); bZm->setFixedWidth(28); auto* bRst = new QPushButton("Reset");
+            auto* bZp = new QPushButton("+"); bZp->setFixedWidth(38); auto* bZm = new QPushButton("-"); bZm->setFixedWidth(38); auto* bRst = new QPushButton("Reset");
             gh->addWidget(gt); gh->addStretch(); gh->addWidget(cSusp); gh->addWidget(cAmt); gh->addWidget(bFrc); gh->addWidget(bCir); gh->addWidget(bZm); gh->addWidget(bZp); gh->addWidget(bRst);
-            gc->layout()->addItem(gh); graph_ = new NetworkGraphWidget(); gc->layout()->addWidget(graph_);
+            qobject_cast<QVBoxLayout*>(gc->layout())->addLayout(gh); graph_ = new NetworkGraphWidget(); gc->layout()->addWidget(graph_);
             connect(cSusp, &QCheckBox::toggled, graph_, &NetworkGraphWidget::setSuspiciousOnly); connect(cAmt, &QCheckBox::toggled, graph_, &NetworkGraphWidget::setShowAmounts);
             connect(bFrc, &QPushButton::clicked, this, [this]() { graph_->runForceRelaxation(110); }); connect(bCir, &QPushButton::clicked, graph_, &NetworkGraphWidget::applyCircularLayout);
             connect(bZp, &QPushButton::clicked, this, [this]() { graph_->zoomBy(1.18); }); connect(bZm, &QPushButton::clicked, this, [this]() { graph_->zoomBy(0.84); });
@@ -368,8 +386,9 @@ class FraudShieldWindow : public QMainWindow {
             inspMeta_ = new QLabel("Click any node in the graph."); inspMeta_->setObjectName("Muted"); inspMeta_->setWordWrap(true);
             inspFlags_ = new QLabel("-"); inspFlags_->setWordWrap(true); inspFlags_->setStyleSheet("background:#15122E;border:1px solid #2A2452;border-radius:6px;padding:9px;color:#D4CFF0;");
             inspWin_ = new QLabel("Deques: -"); inspWin_->setObjectName("Muted"); inspWin_->setWordWrap(true);
+            inspConn_ = new QLabel("-"); inspConn_->setWordWrap(true); inspConn_->setStyleSheet("background:#15122E;border:1px solid #2A2452;border-radius:6px;padding:9px;color:#D4CFF0;");
             inspFrzBtn_ = new QPushButton("Freeze / Unfreeze"); inspFrzBtn_->setEnabled(false); connect(inspFrzBtn_, &QPushButton::clicked, this, &FraudShieldWindow::onToggleFreeze);
-            il->addWidget(inspName_); il->addWidget(inspBadge_); il->addWidget(inspBar_); il->addWidget(inspMeta_); il->addWidget(new QLabel("Risk Signals:")); il->addWidget(inspFlags_); il->addWidget(inspWin_); il->addStretch(); il->addWidget(inspFrzBtn_);
+            il->addWidget(inspName_); il->addWidget(inspBadge_); il->addWidget(inspBar_); il->addWidget(inspMeta_); il->addWidget(new QLabel("Risk Signals:")); il->addWidget(inspFlags_); il->addWidget(new QLabel("Money Flow:")); il->addWidget(inspConn_); il->addWidget(inspWin_); il->addStretch(); il->addWidget(inspFrzBtn_);
             sp->addWidget(gc); sp->addWidget(ic); sp->setStretchFactor(0, 3); sp->setStretchFactor(1, 1); l->addWidget(sp, 1); pages_->addWidget(p);
         }
         // Page 1: Accounts Manager
@@ -380,7 +399,7 @@ class FraudShieldWindow : public QMainWindow {
             accFilter_ = new QComboBox(); accFilter_->addItems({"All Tiers", "HIGH (>70)", "MEDIUM (40-70)", "LOW (<40)"}); accSuspOnly_ = new QCheckBox("Suspicious Only");
             auto* bA = new QPushButton("+ Add"); bA->setObjectName("PrimaryBtn"); auto* bE = new QPushButton("Edit"); auto* bD = new QPushButton("Delete"); bD->setObjectName("DangerBtn");
             tb1->addWidget(accSearch_, 2); tb1->addWidget(accFilter_); tb1->addWidget(accSuspOnly_); tb1->addWidget(bA); tb1->addWidget(bE); tb1->addWidget(bD);
-            tc->layout()->addItem(tb1); accHint_ = new QLabel("Sorted via Heap Sort."); accHint_->setObjectName("Muted"); tc->layout()->addWidget(accHint_); l->addWidget(tc);
+            qobject_cast<QVBoxLayout*>(tc->layout())->addLayout(tb1); accHint_ = new QLabel("Sorted via Heap Sort."); accHint_->setObjectName("Muted"); tc->layout()->addWidget(accHint_); l->addWidget(tc);
             accTbl_ = makeTable({"ID", "Name", "Phone", "Address", "Device", "Balance", "Score", "Tier", "Status", "Signals"}); l->addWidget(accTbl_, 1);
             connect(accSearch_, &QLineEdit::textChanged, this, &FraudShieldWindow::refreshAccounts); connect(accFilter_, &QComboBox::currentIndexChanged, this, &FraudShieldWindow::refreshAccounts);
             connect(accSuspOnly_, &QCheckBox::toggled, this, &FraudShieldWindow::refreshAccounts); connect(bA, &QPushButton::clicked, this, &FraudShieldWindow::onAddAcc);
@@ -392,13 +411,13 @@ class FraudShieldWindow : public QMainWindow {
             auto* p = new QWidget(); auto* l = new QHBoxLayout(p); l->setContentsMargins(16,14,16,12); l->setSpacing(12);
             auto* lc = new QWidget(); lc->setFixedWidth(335); auto* ll = new QVBoxLayout(lc); ll->setContentsMargins(0,0,0,0); ll->setSpacing(10);
             auto* ec = makeCard("New Live Transaction"); auto* fm = new QFormLayout();
-            auto* idr = new QHBoxLayout(); txIdIn_ = new QLineEdit(); auto* bAid = new QPushButton("Auto"); bAid->setFixedWidth(50);
+            auto* idr = new QHBoxLayout(); txIdIn_ = new QLineEdit(); auto* bAid = new QPushButton("Auto"); bAid->setFixedWidth(64);
             connect(bAid, &QPushButton::clicked, this, [this]() { txIdIn_->setText(QString("TX-%1").arg(7001 + engine_.transactionCount())); });
             idr->addWidget(txIdIn_); idr->addWidget(bAid);
             txFromIn_ = new QComboBox(); txFromIn_->setEditable(true); txToIn_ = new QComboBox(); txToIn_->setEditable(true);
             txAmtIn_ = new QDoubleSpinBox(); txAmtIn_->setRange(-1e6, 1e9); txAmtIn_->setPrefix("Rs. "); txAmtIn_->setValue(95000);
             auto* tsr = new QHBoxLayout(); txTimeIn_ = new QLineEdit(QDateTime::currentDateTime().toString("yyyy-MM-dd HH:mm:ss"));
-            auto* bNow = new QPushButton("Now"); bNow->setFixedWidth(50); connect(bNow, &QPushButton::clicked, this, [this]() { txTimeIn_->setText(QDateTime::currentDateTime().toString("yyyy-MM-dd HH:mm:ss")); });
+            auto* bNow = new QPushButton("Now"); bNow->setFixedWidth(64); connect(bNow, &QPushButton::clicked, this, [this]() { txTimeIn_->setText(QDateTime::currentDateTime().toString("yyyy-MM-dd HH:mm:ss")); });
             tsr->addWidget(txTimeIn_); tsr->addWidget(bNow);
             fm->addRow("Tx ID:", idr); fm->addRow("From:", txFromIn_); fm->addRow("To:", txToIn_); fm->addRow("Amount:", txAmtIn_); fm->addRow("Time:", tsr);
             qobject_cast<QVBoxLayout*>(ec->layout())->addLayout(fm);
@@ -409,7 +428,7 @@ class FraudShieldWindow : public QMainWindow {
             bc->layout()->addWidget(bLd); ll->addWidget(bc); ll->addStretch();
             auto* rc2 = makeCard("Transaction Ledger"); auto* fr = new QHBoxLayout();
             txSearch_ = new QLineEdit(); txSearch_->setPlaceholderText("Filter by Tx or Account ID..."); txFlagOnly_ = new QCheckBox("Flagged Only");
-            fr->addWidget(txSearch_, 1); fr->addWidget(txFlagOnly_); rc2->layout()->addItem(fr);
+            fr->addWidget(txSearch_, 1); fr->addWidget(txFlagOnly_); qobject_cast<QVBoxLayout*>(rc2->layout())->addLayout(fr);
             txTbl_ = makeTable({"Tx ID", "From", "To", "Amount", "Timestamp", "Cycle?", "Flags"}); qobject_cast<QVBoxLayout*>(rc2->layout())->addWidget(txTbl_, 1);
             connect(txSearch_, &QLineEdit::textChanged, this, &FraudShieldWindow::refreshTx); connect(txFlagOnly_, &QCheckBox::toggled, this, &FraudShieldWindow::refreshTx);
             l->addWidget(lc); l->addWidget(rc2, 1); pages_->addWidget(p);
@@ -419,8 +438,8 @@ class FraudShieldWindow : public QMainWindow {
             auto* p = new QWidget(); auto* l = new QVBoxLayout(p); l->setContentsMargins(16,14,16,12); auto* tabs = new QTabWidget();
             patTbl_ = makeTable({"ID", "Pattern", "Account", "Points", "Timestamp", "Evidence"});
             lnkTbl_ = makeTable({"Group", "Status", "Accounts", "Shared Attributes"});
-            rnkTbl_ = makeTable({"Rank", "Account", "Name", "Score", "Tier", "Circular", "Fan", "Struct", "Linked", "Pass-Thru"});
-            tabs->addTab(patTbl_, "Detected Patterns (DFS & Deque)"); tabs->addTab(lnkTbl_, "Linked Clusters (Hash + DFS)"); tabs->addTab(rnkTbl_, "Risk Leaderboard (Heap Sort)");
+            rnkTbl_ = makeTable({"Rank", "Account", "Name", "Score", "Tier", "Circular", "Fan", "Struct", "Linked", "Pass-Thru", "Receiver"});
+            tabs->addTab(patTbl_, "Detected Patterns (DFS && Deque)"); tabs->addTab(lnkTbl_, "Linked Clusters (Hash + DFS)"); tabs->addTab(rnkTbl_, "Risk Leaderboard (Heap Sort)");
             l->addWidget(tabs); pages_->addWidget(p);
         }
         // Page 4: Alert Investigation Desk
@@ -435,7 +454,7 @@ class FraudShieldWindow : public QMainWindow {
             actDet_ = new QLabel("-"); actDet_->setWordWrap(true); actDet_->setMinimumHeight(80); actDet_->setStyleSheet("background:#15122E;border:1px solid #2A2452;border-radius:8px;padding:12px;"); dl->addWidget(actDet_);
             alertNote_ = new QLineEdit(); alertNote_->setPlaceholderText("Investigator audit note..."); dl->addWidget(new QLabel("Audit Note:")); dl->addWidget(alertNote_);
             auto* bg = new QGridLayout();
-            btnConf_ = new QPushButton("Confirm Fraud & Freeze"); btnConf_->setObjectName("DangerBtn"); btnEsc_ = new QPushButton("Escalate"); btnEsc_->setObjectName("WarnBtn");
+            btnConf_ = new QPushButton("Confirm Fraud && Freeze"); btnConf_->setObjectName("DangerBtn"); btnEsc_ = new QPushButton("Escalate"); btnEsc_->setObjectName("WarnBtn");
             btnDism_ = new QPushButton("Dismiss False Positive"); btnDism_->setObjectName("SuccessBtn"); btnUndo_ = new QPushButton("Undo Last (Stack Pop)");
             bg->addWidget(btnConf_, 0, 0); bg->addWidget(btnEsc_, 0, 1); bg->addWidget(btnDism_, 1, 0); bg->addWidget(btnUndo_, 1, 1);
             dl->addLayout(bg); dl->addStretch();
@@ -455,7 +474,7 @@ class FraudShieldWindow : public QMainWindow {
             auto* stc = makeCard("Plain-Text Storage (.txt) & Report Export"); auto* sb = new QHBoxLayout();
             auto* b1 = new QPushButton("Load accounts.txt"); auto* b2 = new QPushButton("Load transactions.txt"); auto* b3 = new QPushButton("Save All to data/"); b3->setObjectName("PrimaryBtn");
             auto* b4 = new QPushButton("Export Report (.txt)"); b4->setObjectName("SuccessBtn"); auto* b5 = new QPushButton("Clear Workspace"); b5->setObjectName("DangerBtn");
-            sb->addWidget(b1); sb->addWidget(b2); sb->addWidget(b3); sb->addWidget(b4); sb->addWidget(b5); stc->layout()->addItem(sb); l->addWidget(stc);
+            sb->addWidget(b1); sb->addWidget(b2); sb->addWidget(b3); sb->addWidget(b4); sb->addWidget(b5); qobject_cast<QVBoxLayout*>(stc->layout())->addLayout(sb); l->addWidget(stc);
             connect(b1, &QPushButton::clicked, this, &FraudShieldWindow::onLoadAccFile); connect(b2, &QPushButton::clicked, this, &FraudShieldWindow::onLoadTxFile);
             connect(b3, &QPushButton::clicked, this, &FraudShieldWindow::onSaveAll); connect(b4, &QPushButton::clicked, this, &FraudShieldWindow::onExportReport);
             connect(b5, &QPushButton::clicked, this, [this]() { engine_.clearAllData(); selId_.clear(); refreshAll(true); });
@@ -470,11 +489,11 @@ class FraudShieldWindow : public QMainWindow {
             cg->addWidget(new QLabel("Pts Structuring:"),3,0); cg->addWidget(cfgPtsStr_,3,1); cg->addWidget(new QLabel("Pts Linked Group:"),3,2); cg->addWidget(cfgPtsLnk_,3,3);
             cg->addWidget(new QLabel("HIGH Risk Cutoff (>):"),4,0); cg->addWidget(cfgHigh_,4,1);
             qobject_cast<QVBoxLayout*>(cfc->layout())->addLayout(cg);
-            auto* bAp = new QPushButton("Apply & Save Config"); bAp->setObjectName("PrimaryBtn"); connect(bAp, &QPushButton::clicked, this, &FraudShieldWindow::onApplyConfig);
+            auto* bAp = new QPushButton("Apply && Save Config"); bAp->setObjectName("PrimaryBtn"); connect(bAp, &QPushButton::clicked, this, &FraudShieldWindow::onApplyConfig);
             qobject_cast<QVBoxLayout*>(cfc->layout())->addWidget(bAp, 0, Qt::AlignRight); l->addWidget(cfc);
 
             auto* boc = makeCard("Custom Structures & Big-O Complexity (Zero STL Containers)");
-            auto* bot = makeTable({"Structure / Algorithm", "Role", "Big-O Cost"}); bot->setMinimumHeight(230);
+            auto* bot = makeTable({"Structure / Algorithm", "Role", "Big-O Cost"}); bot->setMinimumHeight(300); bot->horizontalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents); bot->horizontalHeader()->setStretchLastSection(true);
             const char* bo[7][3] = {
                 {"Weighted Directed Graph", "Accounts=nodes, transactions=edges", "Add edge: O(1)"}, {"Hash Table (Chained + Rehash)", "Profiles & phone/address/device index", "Search: O(1) avg"},
                 {"Deque (Doubly-Linked)", "1h & 24h sliding transaction windows", "Ends: O(1)"}, {"Max-Heap & Heap Sort", "Riskiest accounts first & ranking", "O(log n) / O(n log n)"},
@@ -529,10 +548,10 @@ class FraudShieldWindow : public QMainWindow {
             "<b>How:</b> when an account sends, the total it received in the window is summed from its incoming Deque.<br>"
             "<b>Trigger now:</b> received \u2265 %1 within %2 min AND the outgoing transfer is \u2265 %3% of that total. &nbsp;<b>Points:</b> +%4")
             .arg(moneyQ(c.rapidPassMinAmount)).arg(c.rapidPassWindowMinutes).arg(c.rapidPassRatioPct, 0, 'f', 0).arg(c.pointsRapidPass));
-        guideScore_->setText(QString("Each rule adds its points once per account. Fan-Out and Fan-In share one bucket. The total is capped at 100.<br>"
+        guideScore_->setText(QString("Each rule adds its points once per account. Fan-Out and Fan-In share one bucket. Accounts that RECEIVE money from a Fan-Out, Structuring or Pass-Through transfer also get +%5 (Receiver). The total is capped at 100.<br>"
             "<b style='color:#EF4444'>HIGH</b> = score &gt; %1 &nbsp;&nbsp; <b style='color:#F59E0B'>MEDIUM</b> = %2 to %1 &nbsp;&nbsp; <b style='color:#10B981'>LOW</b> = below %2.<br>"
             "Every new pattern creates an alert in a FIFO queue; the investigator can Confirm (freezes the account), Escalate or Dismiss, and Undo the last action (Stack).")
-            .arg(c.highRiskThreshold).arg(c.mediumRiskThreshold));
+            .arg(c.highRiskThreshold).arg(c.mediumRiskThreshold).arg(c.pointsReceiver));
     }
     void syncConfigUI() {
         const fs::FraudConfig& c = engine_.config();
@@ -541,7 +560,7 @@ class FraudShieldWindow : public QMainWindow {
     }
     void refreshInspector() {
         const fs::Account* a = selId_.empty() ? nullptr : engine_.findAccount(selId_);
-        if (!a) { inspName_->setText("Select a node"); inspBadge_->setText("NONE"); inspBar_->setValue(0); inspFlags_->setText("-"); inspWin_->setText("Deques: -"); inspFrzBtn_->setEnabled(false); return; }
+        if (!a) { inspName_->setText("Select a node"); inspBadge_->setText("NONE"); inspBar_->setValue(0); inspFlags_->setText("-"); inspConn_->setText("-"); inspWin_->setText("Deques: -"); inspFrzBtn_->setEnabled(false); return; }
         inspName_->setText(qs(a->id + " — " + a->name)); inspBar_->setValue(a->riskScore);
         QString col = tierCol(a->riskLevel).name(), bg = a->riskLevel == "HIGH" ? "#450A0A" : (a->riskLevel == "MEDIUM" ? "#451A03" : "#064E3B");
         inspBar_->setStyleSheet(QString("QProgressBar::chunk{background:%1;border-radius:4px;}").arg(col));
@@ -550,8 +569,13 @@ class FraudShieldWindow : public QMainWindow {
         inspMeta_->setText(QString("Balance: %1 | %2\nPhone: %3 | Device: %4\nAddress: %5").arg(moneyQ(a->balance), a->isFrozen ? "FROZEN" : "Active", qs(a->phone), qs(a->deviceId), qs(a->address)));
         QStringList sl;
         if (a->hasCircular) sl << "• Circular Transfer"; if (a->hasFanOut) sl << "• Fan-Out Burst"; if (a->hasFanIn) sl << "• Fan-In Collection";
-        if (a->hasStructuring) sl << "• Structuring"; if (a->hasLinkedGroup) sl << "• Linked Group"; if (a->hasRapidPassThrough) sl << "• Rapid Pass-Through";
+        if (a->hasStructuring) sl << "• Structuring"; if (a->hasLinkedGroup) sl << "• Linked Group"; if (a->hasRapidPassThrough) sl << "• Rapid Pass-Through"; if (a->hasSuspiciousReceipt) sl << "• Received from suspicious activity";
         inspFlags_->setText(sl.isEmpty() ? "Clean — no signals." : sl.join("\n"));
+        {
+            fs::DynArray<fs::GraphEdge> es = engine_.graph().allEdges(); double oA = 0, iA = 0; fs::HashTable<std::string, bool> oT, iF;
+            for (int i = 0; i < es.size(); ++i) { if (es[i].fromId == a->id) { oA += es[i].amount; oT.put(es[i].toId, true); } if (es[i].toId == a->id) { iA += es[i].amount; iF.put(es[i].fromId, true); } }
+            inspConn_->setText(QString("Sent: %1 to %2 account(s)\nReceived: %3 from %4 account(s)").arg(moneyQ(oA)).arg(oT.size()).arg(moneyQ(iA)).arg(iF.size()));
+        }
         inspWin_->setText(QString("Deques: %1 out(1h) | %2 in(1h) | %3 out(24h)").arg(a->outWindow1h.size()).arg(a->inWindow1h.size()).arg(a->structWindow24h.size()));
         inspFrzBtn_->setEnabled(true); inspFrzBtn_->setText(a->isFrozen ? "Unfreeze Account" : "Freeze Account");
     }
@@ -564,7 +588,7 @@ class FraudShieldWindow : public QMainWindow {
             const fs::Account& a = rk[i];
             if ((rf == 1 && a.riskLevel != "HIGH") || (rf == 2 && a.riskLevel != "MEDIUM") || (rf == 3 && a.riskLevel != "LOW")) continue;
             if (!q.isEmpty() && !qs(a.id).toLower().contains(q) && !qs(a.name).toLower().contains(q)) continue;
-            QStringList sigs; if (a.hasCircular) sigs << "Cycle"; if (a.hasFanOut) sigs << "FanOut"; if (a.hasFanIn) sigs << "FanIn"; if (a.hasStructuring) sigs << "Struct"; if (a.hasLinkedGroup) sigs << "Linked"; if (a.hasRapidPassThrough) sigs << "PassThru";
+            QStringList sigs; if (a.hasCircular) sigs << "Cycle"; if (a.hasFanOut) sigs << "FanOut"; if (a.hasFanIn) sigs << "FanIn"; if (a.hasStructuring) sigs << "Struct"; if (a.hasLinkedGroup) sigs << "Linked"; if (a.hasRapidPassThrough) sigs << "PassThru"; if (a.hasSuspiciousReceipt) sigs << "Receiver";
             setRow(accTbl_, {qs(a.id), qs(a.name), qs(a.phone), qs(a.address), qs(a.deviceId), moneyQ(a.balance), QString::number(a.riskScore), qs(a.riskLevel), a.isFrozen ? "FROZEN" : "Active", sigs.isEmpty() ? "Clean" : sigs.join(", ")}, 7, tierCol(a.riskLevel));
         }
     }
@@ -580,6 +604,7 @@ class FraudShieldWindow : public QMainWindow {
     void refreshAnalysis() {
         fs::DynArray<fs::DetectedPattern> ps = engine_.getPatterns(); patTbl_->setRowCount(0);
         for (int i = 0; i < ps.size(); ++i) setRow(patTbl_, {qs(ps[i].patternId), qs(ps[i].type), qs(ps[i].primaryAccountId), "+" + QString::number(ps[i].points), qs(ps[i].timestampStr), qs(ps[i].description)});
+        patTbl_->resizeColumnsToContents();
         fs::DynArray<fs::LinkedGroup> gs = engine_.getLinkedGroups(); lnkTbl_->setRowCount(0);
         for (int i = 0; i < gs.size(); ++i) {
             QStringList ac, at; for (int j = 0; j < gs[i].accountIds.size(); ++j) ac << qs(gs[i].accountIds[j]); for (int j = 0; j < gs[i].sharedAttributes.size(); ++j) at << qs(gs[i].sharedAttributes[j]);
@@ -591,7 +616,7 @@ class FraudShieldWindow : public QMainWindow {
             setRow(rnkTbl_, {"#" + QString::number(i + 1), qs(a.id), qs(a.name), QString::number(a.riskScore) + "/100", qs(a.riskLevel),
                              QString::number(a.hasCircular ? c.pointsCircular : 0), QString::number((a.hasFanOut || a.hasFanIn) ? c.pointsFan : 0),
                              QString::number(a.hasStructuring ? c.pointsStructuring : 0), QString::number(a.hasLinkedGroup ? c.pointsLinkedGroup : 0),
-                             QString::number(a.hasRapidPassThrough ? c.pointsRapidPass : 0)}, 4, tierCol(a.riskLevel));
+                             QString::number(a.hasRapidPassThrough ? c.pointsRapidPass : 0), QString::number(a.hasSuspiciousReceipt ? c.pointsReceiver : 0)}, 4, tierCol(a.riskLevel));
         }
     }
     void refreshAlerts() {
@@ -631,7 +656,13 @@ class FraudShieldWindow : public QMainWindow {
         graph_->rebuildFromEngine(freshGraph); refreshInspector(); refreshAccounts(); refreshTx(); refreshAnalysis(); refreshAlerts();
     }
 private slots:
-    void onLoadDemo() { engine_.generateRealisticDemoDataset(); selId_ = "ACC-1001"; graph_->setSelectedAccount(selId_); refreshAll(true); statusBar()->showMessage("Loaded demo dataset."); }
+    void onLoadDemo() {
+        engine_.clearAllData(); int al = 0, as = 0, tl = 0, ts = 0; std::string e, f; fs::DynArray<std::string> te; bool fromFiles = false;
+        if (engine_.loadAccountsFromFile(dataDir_ + "/accounts.txt", al, as, e) && al > 0) { engine_.loadTransactionsFromFile(dataDir_ + "/transactions.txt", tl, ts, te, f); fromFiles = true; }
+        else engine_.generateRealisticDemoDataset();
+        fs::DynArray<fs::Account> rk = engine_.getRankedAccounts(false); selId_ = rk.empty() ? std::string() : rk[0].id; graph_->setSelectedAccount(selId_);
+        refreshAll(true); statusBar()->showMessage(fromFiles ? "Loaded data/accounts.txt and data/transactions.txt." : "Loaded built-in demo dataset.");
+    }
     void onToggleFreeze() { const fs::Account* cur = engine_.findAccount(selId_); if (!cur) return; fs::Account u = *cur; u.isFrozen = !cur->isFrozen; std::string e; if (engine_.updateAccount(u, e)) refreshAll(false); }
     void onAddAcc() { AccountDialog d(nullptr, this); if (d.exec() == QDialog::Accepted) { std::string e; fs::Account a = d.result(); if (!engine_.addAccount(a, e)) QMessageBox::warning(this, "Error", qs(e)); else { selId_ = a.id; refreshAll(false); } } }
     void onEditAcc() { int r = accTbl_->currentRow(); if (r < 0) return; const fs::Account* ex = engine_.findAccount(accTbl_->item(r, 0)->text().toStdString()); if (!ex) return; AccountDialog d(ex, this); if (d.exec() == QDialog::Accepted) { std::string e; if (!engine_.updateAccount(d.result(), e)) QMessageBox::warning(this, "Error", qs(e)); else refreshAll(false); } }
