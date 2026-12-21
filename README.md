@@ -4,7 +4,8 @@ FraudShield is a C++17 and Qt 6 desktop application for exploring bank transacti
 
 ## Project files
 
-- `backend.hpp` contains account and transaction models, the transaction graph, fraud analysis, file persistence, and backend checks. Most storage uses standard library containers.
+- `backend.hpp` contains account and transaction models, the transaction graph, fraud analysis, file persistence, and the backend API. Most storage uses standard library containers.
+- `backend_demo.hpp` defines the built-in dataset, and `backend_tests.hpp` defines the checks run with `--test`.
 - `stack.hpp` implements the undo history stack for alert reviews.
 - `max_heap.hpp` implements account ranking by risk score.
 - `gui.hpp` contains the Qt interface, including the interactive transaction graph and dashboard.
