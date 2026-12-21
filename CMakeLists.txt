@@ -11,6 +11,8 @@ qt_add_executable(FraudShield
     main.cpp
     gui.hpp
     backend.hpp
+    max_heap.hpp
+    stack.hpp
     dbsync.hpp
 )
 

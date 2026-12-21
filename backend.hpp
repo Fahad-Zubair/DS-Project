@@ -19,6 +19,8 @@
 #include <iomanip>
 #include <sstream>
 #include <string>
+#include "max_heap.hpp"
+#include "stack.hpp"
 
 using namespace std;
 namespace fs {
@@ -107,6 +109,9 @@ namespace fs {
         }
     }
     ;
+    struct AccountRiskHigher {
+        bool operator()(const Account& a, const Account& b) const { return AccountRiskLess{}(b, a); }
+    };
     struct Transaction {
         string txId, fromId, toId;
         double amount = 0.0;
@@ -255,76 +260,6 @@ namespace fs {
         string message;
     }
     ;
-    // Custom LIFO history stack. Push/pop are O(1) amortized; growth copies O(n) items.
-    class Stack {
-        UndoAction* items_ = nullptr;
-        size_t size_ = 0;
-        size_t capacity_ = 0;
-        void grow() {
-            size_t nextCapacity = capacity_ == 0 ? 8 : capacity_ * 2;
-            UndoAction* next = new UndoAction[nextCapacity];
-            for (size_t i = 0; i < size_; ++i) next[i] = items_[i];
-            delete[] items_; items_ = next; capacity_ = nextCapacity;
-        }
-    public:
-        Stack() = default;
-        Stack(const Stack&) = delete;
-        Stack& operator=(const Stack&) = delete;
-        ~Stack() { delete[] items_; }
-        void push(const UndoAction& item) { if (size_ == capacity_) grow(); items_[size_++] = item; }
-        bool pop(UndoAction& item) { if (size_ == 0) return false; item = items_[--size_]; return true; }
-        void clear() { size_ = 0; }
-        size_t size() const { return size_; }
-    };
-
-    // Custom max-heap for account ranking. Insert/extract are O(log n); storage is O(n).
-    // Raw array storage keeps this structure independent of STL containers and algorithms.
-    class MaxHeap {
-        Account* items_ = nullptr;
-        size_t size_ = 0;
-        size_t capacity_ = 0;
-        static bool higherPriority(const Account& left, const Account& right) {
-            return AccountRiskLess{}(right, left);
-        }
-        void grow() {
-            size_t nextCapacity = capacity_ == 0 ? 8 : capacity_ * 2;
-            Account* next = new Account[nextCapacity];
-            for (size_t i = 0; i < size_; ++i) next[i] = items_[i];
-            delete[] items_; items_ = next; capacity_ = nextCapacity;
-        }
-        void siftDown(size_t index) {
-            while (index * 2 + 1 < size_) {
-                size_t child = index * 2 + 1;
-                if (child + 1 < size_ && higherPriority(items_[child + 1], items_[child])) ++child;
-                if (!higherPriority(items_[child], items_[index])) return;
-                Account temp = items_[index]; items_[index] = items_[child]; items_[child] = temp;
-                index = child;
-            }
-        }
-    public:
-        MaxHeap() = default;
-        MaxHeap(const MaxHeap&) = delete;
-        MaxHeap& operator=(const MaxHeap&) = delete;
-        ~MaxHeap() { delete[] items_; }
-        void insert(const Account& account) {
-            if (size_ == capacity_) grow();
-            size_t index = size_++;
-            items_[index] = account;
-            while (index > 0) {
-                size_t parent = (index - 1) / 2;
-                if (!higherPriority(items_[index], items_[parent])) break;
-                Account temp = items_[index]; items_[index] = items_[parent]; items_[parent] = temp;
-                index = parent;
-            }
-        }
-        bool extractMax(Account& result) {
-            if (size_ == 0) return false;
-            result = items_[0];
-            items_[0] = items_[--size_];
-            if (size_ > 0) siftDown(0);
-            return true;
-        }
-    };
     inline bool popOldestAlert(deque<Alert>& alerts, Alert& result) {
         if (alerts.empty()) return false;
         result = alerts.front(); alerts.pop_front(); return true;
@@ -383,7 +318,7 @@ namespace fs {
         vector<LinkedGroup> linkedGroups_;
         deque<Alert> alertQueue_;
         vector<Alert> reviewedAlerts_;
-        Stack undoStack_;
+        Stack<UndoAction> undoStack_;
         int nextAlertSeq_ = 1, nextPatternSeq_ = 1;
         string configPath_ = "fraudshield_config.txt";
         void addFlag(Transaction& tx, const string& f) {
@@ -906,7 +841,7 @@ namespace fs {
         vector<Account> getRankedAccounts(bool suspOnly = false) const {
             vector<Account> all = mapValues(accounts_), out;
             out.reserve(all.size());
-            MaxHeap rankingHeap;
+            MaxHeap<Account, AccountRiskHigher> rankingHeap;
             for (const Account& account : all) {
                 if (!suspOnly || account.riskScore > 0) rankingHeap.insert(account);
             }
@@ -1276,7 +1211,7 @@ namespace fs {
                 add("std::deque (Both Ends)", ok && dq.front() == 10 && dq.size() == 1, "O(1) front/back ops");
             }
             {
-                MaxHeap heap;
+                MaxHeap<Account, AccountRiskHigher> heap;
                 Account first, second, third, fourth;
                 first.id = "A"; first.riskScore = 15;
                 second.id = "B"; second.riskScore = 90;
