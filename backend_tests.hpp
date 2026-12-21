@@ -3,32 +3,32 @@
 
 namespace fs {
 inline vector<TestResult> FraudEngine::runAllUnitTests() {
-    vector<TestResult> res;
-    auto add = [&](const string& n, bool ok, const string& m) {
-        res.push_back(TestResult{n, ok, m});
+    vector<TestResult> results;
+    auto add = [&](const string& name, bool passed, const string& message) {
+        results.push_back(TestResult{name, passed, message});
     }
     ;
     {
-        vector<int> a;
-        for (int i = 0; i < 50; ++i) a.push_back(i * 2);
-        a.erase(a.begin());
-        add("vector (Append & Erase)", a.size() == 49 && a[0] == 2 && a.back() == 98, "50 inserts + erase");
+        vector<int> values;
+        for (int index = 0; index < 50; ++index) values.push_back(index * 2);
+        values.erase(values.begin());
+        add("vector (Append & Erase)", values.size() == 49 && values[0] == 2 && values.back() == 98, "50 inserts + erase");
     }
     {
-        unordered_map<string, int> ht(7);
-        for (int i = 0; i < 40; ++i) ht.insert_or_assign("K" + to_string(i), i);
-        ht.insert_or_assign("K5", 999);
-        add("unordered_map (Insert & Delete)", ht.size() == 40 && ht.at("K5") == 999 && ht.erase("K10") == 1 && ht.find("K10") == ht.end(), "40 keys; average O(1) lookup");
+        unordered_map<string, int> table(7);
+        for (int index = 0; index < 40; ++index) table.insert_or_assign("K" + to_string(index), index);
+        table.insert_or_assign("K5", 999);
+        add("unordered_map (Insert & Delete)", table.size() == 40 && table.at("K5") == 999 && table.erase("K10") == 1 && table.find("K10") == table.end(), "40 keys; average O(1) lookup");
     }
     {
-        deque<int> dq;
-        dq.push_back(10);
-        dq.push_back(20);
-        dq.push_front(5);
-        bool ok = dq.front() == 5 && dq.back() == 20;
-        dq.pop_front();
-        dq.pop_back();
-        add("std::deque (Both Ends)", ok && dq.front() == 10 && dq.size() == 1, "O(1) front/back ops");
+        deque<int> numbers;
+        numbers.push_back(10);
+        numbers.push_back(20);
+        numbers.push_front(5);
+        bool passed = numbers.front() == 5 && numbers.back() == 20;
+        numbers.pop_front();
+        numbers.pop_back();
+        add("std::deque (Both Ends)", passed && numbers.front() == 10 && numbers.size() == 1, "O(1) front/back ops");
     }
     {
         // Exercise the same account comparator used by the live leaderboard.
@@ -46,62 +46,62 @@ inline vector<TestResult> FraudEngine::runAllUnitTests() {
             thirdHighest.riskScore == 15 && lowest.riskScore == 5, "Insert/extract O(log n); storage O(n)");
     }
     {
-        deque<string> q;
-        q.push_back("A1");
-        q.push_back("A2");
-        string f;
-        bool ok = popOldestString(q, f) && f == "A1";
-        q.push_front("A1");
-        stack<int> st;
-        st.push(1);
-        st.push(2);
-        int t = 0;
-        add("std::deque FIFO & std::stack LIFO", ok && q.front() == "A1" && (t = st.top(), st.pop(), true) && t == 2, "Queue FIFO + Stack LIFO");
+        deque<string> queue;
+        queue.push_back("A1");
+        queue.push_back("A2");
+        string front;
+        bool passed = popOldestString(queue, front) && front == "A1";
+        queue.push_front("A1");
+        stack<int> numberStack;
+        numberStack.push(1);
+        numberStack.push(2);
+        int topValue = 0;
+        add("std::deque FIFO & std::stack LIFO", passed && queue.front() == "A1" && (topValue = numberStack.top(), numberStack.pop(), true) && topValue == 2, "Queue FIFO + Stack LIFO");
     }
     {
-        FraudEngine e;
-        string err;
-        Account a1;
-        a1.id = "A1";
-        a1.name = "U1";
-        a1.balance = 50000;
-        Account a2 = a1;
-        a2.id = "A2";
-        e.addAccount(a1, err);
-        e.addAccount(a2, err);
-        bool ok = !e.addTransaction("T1","A1","X",100,"2026-11-10 10:00:00",err) && !e.addTransaction("T2","A1","A1",100,"2026-11-10 10:00:00",err) && !e.addTransaction("T3","A1","A2",-5,"2026-11-10 10:00:00",err) && !e.addTransaction("T4","A1","A2",100,"2026-02-30 10:00:00",err) && e.addTransaction("T5","A1","A2",500,"2026-11-10 10:00:00",err) && !e.addTransaction("T5","A1","A2",500,"2026-11-10 10:05:00",err);
-        add("Input Validation & Edge Cases", ok, "Rejected unknown, self, <=0, bad date, dup ID");
+        FraudEngine engine;
+        string error;
+        Account acc1;
+        acc1.id = "A1";
+        acc1.name = "U1";
+        acc1.balance = 50000;
+        Account acc2 = acc1;
+        acc2.id = "A2";
+        engine.addAccount(acc1, error);
+        engine.addAccount(acc2, error);
+        bool passed = !engine.addTransaction("T1","A1","X",100,"2026-11-10 10:00:00",error) && !engine.addTransaction("T2","A1","A1",100,"2026-11-10 10:00:00",error) && !engine.addTransaction("T3","A1","A2",-5,"2026-11-10 10:00:00",error) && !engine.addTransaction("T4","A1","A2",100,"2026-02-30 10:00:00",error) && engine.addTransaction("T5","A1","A2",500,"2026-11-10 10:00:00",error) && !engine.addTransaction("T5","A1","A2",500,"2026-11-10 10:05:00",error);
+        add("Input Validation & Edge Cases", passed, "Rejected unknown, self, <=0, bad date, dup ID");
     }
     {
-        FraudEngine e;
-        e.generateRealisticDemoDataset();
-        const Account *a1 = e.findAccount("ACC-1001"), *a4 = e.findAccount("ACC-1004"), *a6 = e.findAccount("ACC-1006"), *a15 = e.findAccount("ACC-1011"), *a5 = e.findAccount("ACC-1005");
-        int pre = e.pendingAlertCount();
-        string err, rid, fid = e.peekNextAlert() ? e.peekNextAlert()->alertId : "";
-        bool ok = a1 && a1->hasCircular && a1->hasLinkedGroup && a4 && a4->hasStructuring && a6 && a6->hasFanOut && a15 && a15->hasFanIn && a5 && a5->hasRapidPassThrough && e.reviewNextAlert("CONFIRMED_FRAUD", "ok", err) && e.undoLastReview(rid, err) && rid == fid && e.pendingAlertCount() == pre;
-        add("End-to-End Pipeline & Undo", ok, "All 6 patterns + FIFO Queue + LIFO Undo");
+        FraudEngine engine;
+        engine.generateRealisticDemoDataset();
+        const Account *acc1 = engine.findAccount("ACC-1001"), *acc4 = engine.findAccount("ACC-1004"), *acc6 = engine.findAccount("ACC-1006"), *acc11 = engine.findAccount("ACC-1011"), *acc5 = engine.findAccount("ACC-1005");
+        int pendingBefore = engine.pendingAlertCount();
+        string error, restoredId, firstId = engine.peekNextAlert() ? engine.peekNextAlert()->alertId : "";
+        bool passed = acc1 && acc1->hasCircular && acc1->hasLinkedGroup && acc4 && acc4->hasStructuring && acc6 && acc6->hasFanOut && acc11 && acc11->hasFanIn && acc5 && acc5->hasRapidPassThrough && engine.reviewNextAlert("CONFIRMED_FRAUD", "ok", error) && engine.undoLastReview(restoredId, error) && restoredId == firstId && engine.pendingAlertCount() == pendingBefore;
+        add("End-to-End Pipeline & Undo", passed, "All 6 patterns + FIFO Queue + LIFO Undo");
     }
     {
-        FraudEngine e;
-        e.generateRealisticDemoDataset();
-        const Account *r7 = e.findAccount("ACC-1007"), *r16 = e.findAccount("ACC-1012"), *r17 = e.findAccount("ACC-1013");
-        const int p = e.config().pointsReceiver;
-        add("Receiver Scoring", p > 0 && r7 && r7->hasSuspiciousReceipt && r7->riskScore >= p && r16 && r16->hasSuspiciousReceipt && r17 && !r17->hasSuspiciousReceipt && r17->riskScore == 0, "Fan-out/structuring/pass-through receivers scored; clean = 0");
+        FraudEngine engine;
+        engine.generateRealisticDemoDataset();
+        const Account *acc7 = engine.findAccount("ACC-1007"), *acc12 = engine.findAccount("ACC-1012"), *acc13 = engine.findAccount("ACC-1013");
+        const int points = engine.config().pointsReceiver;
+        add("Receiver Scoring", points > 0 && acc7 && acc7->hasSuspiciousReceipt && acc7->riskScore >= points && acc12 && acc12->hasSuspiciousReceipt && acc13 && !acc13->hasSuspiciousReceipt && acc13->riskScore == 0, "Fan-out/structuring/pass-through receivers scored; clean = 0");
     }
     {
-        FraudEngine c;
-        string err;
-        Account c1;
-        c1.id = "C1";
-        c1.name = "Clean1";
-        c1.balance = 10000;
-        Account c2 = c1;
-        c2.id = "C2";
-        c.addAccount(c1, err);
-        c.addAccount(c2, err);
-        c.addTransaction("TC1","C1","C2",2500,"2026-11-10 09:00:00",err);
-        add("Clean Data (Zero False Positives)", c.suspiciousAccountCount() == 0 && c.pendingAlertCount() == 0, "Normal transfer -> 0 alerts");
+        FraudEngine cleanEngine;
+        string error;
+        Account cleanA;
+        cleanA.id = "C1";
+        cleanA.name = "Clean1";
+        cleanA.balance = 10000;
+        Account cleanB = cleanA;
+        cleanB.id = "C2";
+        cleanEngine.addAccount(cleanA, error);
+        cleanEngine.addAccount(cleanB, error);
+        cleanEngine.addTransaction("TC1","C1","C2",2500,"2026-11-10 09:00:00",error);
+        add("Clean Data (Zero False Positives)", cleanEngine.suspiciousAccountCount() == 0 && cleanEngine.pendingAlertCount() == 0, "Normal transfer -> 0 alerts");
     }
-    return res;
+    return results;
 }
 } // namespace fs

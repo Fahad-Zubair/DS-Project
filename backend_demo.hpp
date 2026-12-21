@@ -6,10 +6,10 @@ inline void FraudEngine::generateRealisticDemoDataset() {
     clearAllData();
     // 14 accounts / 22 transactions: small enough for a clean graph, rich enough to show every pattern and every risk tier.
     struct Seed {
-        const char *id, *nm, *ph, *ad, *dv;
-        double bal;
+        const char *id, *name, *phone, *address, *device;
+        double balance;
     }
-    s[] = {
+    seeds[] = {
         {
             "ACC-1001","Ayesha Siddiqui","0300-4411220","F-10 Islamabad","DEV-881A",480000
         }
@@ -60,58 +60,58 @@ inline void FraudEngine::generateRealisticDemoDataset() {
         }
     }
     ;
-    for (int i = 0; i < 14; ++i) {
-        Account a;
-        a.id = s[i].id;
-        a.name = s[i].nm;
-        a.phone = s[i].ph;
-        a.address = s[i].ad;
-        a.deviceId = s[i].dv;
-        a.balance = s[i].bal;
-        accounts_.insert_or_assign(a.id, a);
-        graph_.ensureNode(a.id);
+    for (int index = 0; index < 14; ++index) {
+        Account account;
+        account.id = seeds[index].id;
+        account.name = seeds[index].name;
+        account.phone = seeds[index].phone;
+        account.address = seeds[index].address;
+        account.deviceId = seeds[index].device;
+        account.balance = seeds[index].balance;
+        accounts_.insert_or_assign(account.id, account);
+        graph_.ensureNode(account.id);
     }
-    auto ptx = [&](const string& id, const string& fr, const string& to, double amt, const string& ts) {
-        long long ep = 0;
-        string e;
-        if (parseTimestamp(ts, ep, e)) {
+    auto addSample = [&](const string& id, const string& from, const string& to, double amount, const string& time) {
+        long long seconds = 0;
+        string error;
+        if (parseTimestamp(time, seconds, error)) {
             txIds_.insert_or_assign(id, true);
-            transactions_.push_back(Transaction{id, fr, to, amt, ts, ep, false, ""});
+            transactions_.push_back(Transaction{id, from, to, amount, time, seconds, false, ""});
         }
     }
     ;
     // Clean everyday traffic (stays at score 0)
-    ptx("TX-1001","ACC-1013","ACC-1014",6500,"2026-11-10 09:40:00");
+    addSample("TX-1001","ACC-1013","ACC-1014",6500,"2026-11-10 09:40:00");
     // Circular loop + pass-through (HIGH ring)
-    ptx("TX-2001","ACC-1001","ACC-1002",85000,"2026-11-10 11:15:00");
-    ptx("TX-2002","ACC-1002","ACC-1003",84000,"2026-11-10 11:28:00");
-    ptx("TX-2003","ACC-1003","ACC-1001",83000,"2026-11-10 11:42:00");
-    ptx("TX-2004","ACC-1001","ACC-1004",80000,"2026-11-10 11:50:00");
+    addSample("TX-2001","ACC-1001","ACC-1002",85000,"2026-11-10 11:15:00");
+    addSample("TX-2002","ACC-1002","ACC-1003",84000,"2026-11-10 11:28:00");
+    addSample("TX-2003","ACC-1003","ACC-1001",83000,"2026-11-10 11:42:00");
+    addSample("TX-2004","ACC-1001","ACC-1004",80000,"2026-11-10 11:50:00");
     // Structuring just under the reporting limit, via a shell company
-    ptx("TX-3001","ACC-1004","ACC-1012",94000,"2026-11-10 12:00:00");
-    ptx("TX-3002","ACC-1004","ACC-1011",97500,"2026-11-10 14:15:00");
-    ptx("TX-3003","ACC-1004","ACC-1012",98500,"2026-11-10 16:40:00");
+    addSample("TX-3001","ACC-1004","ACC-1012",94000,"2026-11-10 12:00:00");
+    addSample("TX-3002","ACC-1004","ACC-1011",97500,"2026-11-10 14:15:00");
+    addSample("TX-3003","ACC-1004","ACC-1012",98500,"2026-11-10 16:40:00");
     // Rapid pass-through chain: shell -> mule -> cash-out
-    ptx("TX-4001","ACC-1012","ACC-1005",96000,"2026-11-10 17:05:00");
-    ptx("TX-4002","ACC-1005","ACC-1010",91000,"2026-11-10 17:20:00");
+    addSample("TX-4001","ACC-1012","ACC-1005",96000,"2026-11-10 17:05:00");
+    addSample("TX-4002","ACC-1005","ACC-1010",91000,"2026-11-10 17:20:00");
     // The shell company itself keeps splitting just-under-limit payouts (structuring)
-    ptx("TX-4003","ACC-1012","ACC-1010",93000,"2026-11-10 17:35:00");
-    ptx("TX-4004","ACC-1012","ACC-1009",97000,"2026-11-10 18:40:00");
+    addSample("TX-4003","ACC-1012","ACC-1010",93000,"2026-11-10 17:35:00");
+    addSample("TX-4004","ACC-1012","ACC-1009",97000,"2026-11-10 18:40:00");
     // Fan-out: one sender pays 5 different accounts within an hour; Fan-in: 5 senders pay one hub within an hour
-    const char* fo[5] = {
+    const char* receivers[5] = {
         "ACC-1007","ACC-1008","ACC-1009","ACC-1010","ACC-1005"
     }
     ;
-    const char* fi[5] = {
+    const char* senders[5] = {
         "ACC-1007","ACC-1008","ACC-1009","ACC-1010","ACC-1014"
     }
     ;
-    for (int i = 0; i < 5; ++i) {
-        ostringstream t1, t2;
-        t1 << "2026-11-10 17:" << setw(2) << setfill('0') << (i * 6 + 22) << ":00";
-        ptx("TX-500" + to_string(i + 1), "ACC-1006", fo[i], 15000 + i * 500, t1.str());
-        t2 << "2026-11-10 18:" << setw(2) << setfill('0') << (i * 5 + 5) << ":00";
-        ptx("TX-600" + to_string(i + 1), fi[i], "ACC-1011", 18000 + i * 400, t2.str());
+    for (int index = 0; index < 5; ++index) {
+        ostringstream outTime, inTime;
+        outTime << "2026-11-10 17:" << setw(2) << setfill('0') << (index * 6 + 22) << ":00";
+        addSample("TX-500" + to_string(index + 1), "ACC-1006", receivers[index], 15000 + index * 500, outTime.str());
+        inTime << "2026-11-10 18:" << setw(2) << setfill('0') << (index * 5 + 5) << ":00";
+        addSample("TX-600" + to_string(index + 1), senders[index], "ACC-1011", 18000 + index * 400, inTime.str());
     }
     reanalyzeAll(true);
 }
