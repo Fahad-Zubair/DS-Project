@@ -19,7 +19,6 @@
 #include <iomanip>
 #include <sstream>
 #include <string>
-#include "max_heap.hpp"
 #include "stack.hpp"
 
 using namespace std;
@@ -103,15 +102,13 @@ namespace fs {
         }
     }
     ;
-    struct AccountRiskLess {
-        bool operator()(const Account& a, const Account& b) const {
-            return a.riskScore != b.riskScore ? a.riskScore < b.riskScore : a.id > b.id;
-        }
-    }
-    ;
-    struct AccountRiskHigher {
-        bool operator()(const Account& a, const Account& b) const { return AccountRiskLess{}(b, a); }
-    };
+} // namespace fs
+
+// Account is fully defined before max_heap.hpp because that structure stores
+// Account values in its dynamic array.
+#include "max_heap.hpp"
+
+namespace fs {
     struct Transaction {
         string txId, fromId, toId;
         double amount = 0.0;
@@ -244,16 +241,6 @@ namespace fs {
         bool isRisky = false;
     }
     ;
-    struct Alert {
-        string alertId, accountId, patternType, severity, details, timestampStr, status = "PENDING", investigatorNote;
-    }
-    ;
-    struct UndoAction {
-        Alert previousAlert;
-        bool previousAccountFrozen = false;
-        string actionTaken;
-    }
-    ;
     struct TestResult {
         string name;
         bool passed = false;
@@ -318,7 +305,9 @@ namespace fs {
         vector<LinkedGroup> linkedGroups_;
         deque<Alert> alertQueue_;
         vector<Alert> reviewedAlerts_;
-        Stack<UndoAction> undoStack_;
+        // Each review saves its previous alert and frozen state. The stack's
+        // last-in-first-out order makes Undo restore the most recent review.
+        Stack undoStack_;
         int nextAlertSeq_ = 1, nextPatternSeq_ = 1;
         string configPath_ = "fraudshield_config.txt";
         void addFlag(Transaction& tx, const string& f) {
@@ -838,10 +827,12 @@ namespace fs {
             return true;
         }
         // Filtering is O(A); heap insertion/extraction makes ranking O(A log A).
+        // MaxHeap stores Accounts and places the highest risk account at root.
         vector<Account> getRankedAccounts(bool suspOnly = false) const {
             vector<Account> all = mapValues(accounts_), out;
             out.reserve(all.size());
-            MaxHeap<Account, AccountRiskHigher> rankingHeap;
+            MaxHeap rankingHeap;
+            // Insert eligible accounts, then repeatedly remove the highest risk.
             for (const Account& account : all) {
                 if (!suspOnly || account.riskScore > 0) rankingHeap.insert(account);
             }
@@ -1211,7 +1202,8 @@ namespace fs {
                 add("std::deque (Both Ends)", ok && dq.front() == 10 && dq.size() == 1, "O(1) front/back ops");
             }
             {
-                MaxHeap<Account, AccountRiskHigher> heap;
+                // Exercise the same account comparator used by the live leaderboard.
+                MaxHeap heap;
                 Account first, second, third, fourth;
                 first.id = "A"; first.riskScore = 15;
                 second.id = "B"; second.riskScore = 90;
