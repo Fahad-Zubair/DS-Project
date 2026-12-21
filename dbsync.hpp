@@ -1,6 +1,3 @@
-// FraudShield database synchronization client.
-// Performs HTTP requests to the configured remote data service.
-// This file was reformatted only; request behavior and timeouts are unchanged.
 // FraudShield - tiny DB client (talks to fraudshield_server.py over Tailscale)
 #include <QtNetwork>
 #include <QString>

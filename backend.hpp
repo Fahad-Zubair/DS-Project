@@ -829,34 +829,38 @@ namespace fs {
         // Filtering is O(A); heap insertion/extraction makes ranking O(A log A).
         // MaxHeap stores Accounts and places the highest risk account at root.
         vector<Account> getRankedAccounts(bool suspOnly = false) const {
-            vector<Account> all = mapValues(accounts_), out;
-            out.reserve(all.size());
+            vector<Account> out;
+            out.reserve(accounts_.size());
             MaxHeap rankingHeap;
             // Insert eligible accounts, then repeatedly remove the highest risk.
-            for (const Account& account : all) {
+            for (const auto& entry : accounts_) {
+                const Account& account = entry.second;
                 if (!suspOnly || account.riskScore > 0) rankingHeap.insert(account);
             }
             Account highestRisk;
             while (rankingHeap.extractMax(highestRisk)) out.push_back(highestRisk);
             return out;
         }
-        vector<Transaction> getTransactions() const {
+        const vector<Transaction>& getTransactions() const {
             return transactions_;
         }
         const TransactionGraph& graph() const {
             return graph_;
         }
-        vector<DetectedPattern> getPatterns() const {
+        const vector<DetectedPattern>& getPatterns() const {
             return patterns_;
         }
-        vector<LinkedGroup> getLinkedGroups() const {
+        const vector<LinkedGroup>& getLinkedGroups() const {
             return linkedGroups_;
         }
-        vector<Alert> getPendingAlerts() const {
-            return vector<Alert>(alertQueue_.begin(), alertQueue_.end());
+        const deque<Alert>& getPendingAlerts() const {
+            return alertQueue_;
         }
-        vector<Alert> getReviewedAlerts() const {
+        const vector<Alert>& getReviewedAlerts() const {
             return reviewedAlerts_;
+        }
+        const unordered_map<string, Account>& getAccounts() const {
+            return accounts_;
         }
         int accountCount() const {
             return static_cast<int>(accounts_.size());
@@ -871,15 +875,13 @@ namespace fs {
             return static_cast<int>(undoStack_.size());
         }
         int highRiskCount() const {
-            vector<Account> a = mapValues(accounts_);
             int c = 0;
-            for (int i = 0; i < a.size(); ++i) if (a[i].riskLevel == "HIGH") ++c;
+            for (const auto& entry : accounts_) if (entry.second.riskLevel == "HIGH") ++c;
             return c;
         }
         int suspiciousAccountCount() const {
-            vector<Account> a = mapValues(accounts_);
             int c = 0;
-            for (int i = 0; i < a.size(); ++i) if (a[i].riskScore > 0) ++c;
+            for (const auto& entry : accounts_) if (entry.second.riskScore > 0) ++c;
             return c;
         }
         void clearAllData() {

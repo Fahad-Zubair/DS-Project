@@ -609,7 +609,7 @@ class FraudShieldWindow : public QMainWindow {
     }
     void refreshTx() {
         QString q = txSearch_->text().trimmed().toLower(); bool flg = txFlagOnly_->isChecked();
-        std::vector<fs::Transaction> txs = engine_.getTransactions(); txTbl_->setRowCount(0);
+        const auto& txs = engine_.getTransactions(); txTbl_->setRowCount(0);
         for (size_t i = txs.size(); i > 0; --i) {
             const fs::Transaction& t = txs[i - 1]; if (flg && !t.isCycleEdge && t.flagSummary.empty()) continue;
             if (!q.isEmpty() && !qs(t.txId).toLower().contains(q) && !qs(t.fromId).toLower().contains(q) && !qs(t.toId).toLower().contains(q)) continue;
@@ -617,10 +617,10 @@ class FraudShieldWindow : public QMainWindow {
         }
     }
     void refreshAnalysis() {
-        std::vector<fs::DetectedPattern> ps = engine_.getPatterns(); patTbl_->setRowCount(0);
+        const auto& ps = engine_.getPatterns(); patTbl_->setRowCount(0);
         for (int i = 0; i < ps.size(); ++i) setRow(patTbl_, {qs(ps[i].patternId), qs(ps[i].type), qs(ps[i].primaryAccountId), "+" + QString::number(ps[i].points), qs(ps[i].timestampStr), qs(ps[i].description)});
         patTbl_->resizeColumnsToContents();
-        std::vector<fs::LinkedGroup> gs = engine_.getLinkedGroups(); lnkTbl_->setRowCount(0);
+        const auto& gs = engine_.getLinkedGroups(); lnkTbl_->setRowCount(0);
         for (int i = 0; i < gs.size(); ++i) {
             QStringList ac, at; for (int j = 0; j < gs[i].accountIds.size(); ++j) ac << qs(gs[i].accountIds[j]); for (int j = 0; j < gs[i].sharedAttributes.size(); ++j) at << qs(gs[i].sharedAttributes[j]);
             setRow(lnkTbl_, {"Group #" + QString::number(gs[i].groupId), gs[i].isRisky ? "RISKY (+15)" : "WATCH", ac.join(", "), at.join(" | ")}, 1, gs[i].isRisky ? QColor("#EF4444") : QColor("#F59E0B"));
@@ -648,38 +648,61 @@ class FraudShieldWindow : public QMainWindow {
             actHdr_->setText("Queue Empty"); actSev_->setText("CLEAR"); actSev_->setStyleSheet("background:#064E3B;color:#34D399;padding:5px;border-radius:6px;font-weight:700;");
             actMeta_->setText("No pending alerts."); actDet_->setText("Use Undo to restore the last reviewed alert.");
         }
-        std::vector<fs::Alert> pq = engine_.getPendingAlerts(); pqTbl_->setRowCount(0);
+        const auto& pq = engine_.getPendingAlerts(); pqTbl_->setRowCount(0);
         for (int i = 0; i < pq.size(); ++i) setRow(pqTbl_, {qs(pq[i].alertId), qs(pq[i].accountId), qs(pq[i].patternType), qs(pq[i].severity), qs(pq[i].timestampStr)}, 3, tierCol(pq[i].severity));
-        std::vector<fs::Alert> rv = engine_.getReviewedAlerts(); revTbl_->setRowCount(0);
+        const auto& rv = engine_.getReviewedAlerts(); revTbl_->setRowCount(0);
         for (size_t i = rv.size(); i > 0; --i) setRow(revTbl_, {qs(rv[i - 1].alertId), qs(rv[i - 1].accountId), qs(rv[i - 1].patternType), qs(rv[i - 1].status), qs(rv[i - 1].investigatorNote)});
     }
-    void refreshAll(bool freshGraph = false) {
+    void refreshSummary() {
         kpiAcc_->setText(QString::number(engine_.accountCount())); kpiSusp_->setText(QString::number(engine_.suspiciousAccountCount()));
         kpiHigh_->setText(QString::number(engine_.highRiskCount())); kpiAlert_->setText(QString::number(engine_.pendingAlertCount()));
         {
-            std::vector<fs::Account> all = engine_.getRankedAccounts(false); int hi = 0, me = 0, lo = 0, fr = 0;
-            for (int i = 0; i < all.size(); ++i) { if (all[i].riskLevel == "HIGH") ++hi; else if (all[i].riskLevel == "MEDIUM") ++me; else ++lo; if (all[i].isFrozen) ++fr; }
+            const auto& all = engine_.getAccounts(); int hi = 0, me = 0, lo = 0, fr = 0;
+            for (const auto& entry : all) { const fs::Account& account = entry.second; if (account.riskLevel == "HIGH") ++hi; else if (account.riskLevel == "MEDIUM") ++me; else ++lo; if (account.isFrozen) ++fr; }
             kpiFrozen_->setText(QString::number(fr));
             distLbl_->setText(QString("<span style='color:#A8A2CF'>Risk distribution &nbsp;</span> <b style='color:#EF4444'>● HIGH %1</b> &nbsp;&nbsp; <b style='color:#F59E0B'>● MEDIUM %2</b> &nbsp;&nbsp; <b style='color:#10B981'>● LOW %3</b>").arg(hi).arg(me).arg(lo));
             updateGuide();
         }
         topPill_->setText(QString("%1 Accounts | %2 Tx | %3 Pending").arg(engine_.accountCount()).arg(engine_.transactionCount()).arg(engine_.pendingAlertCount()));
+    }
+    void refreshTransactionInputs() {
         QString pf = txFromIn_->currentText(), pt = txToIn_->currentText(); txFromIn_->clear(); txToIn_->clear();
-        std::vector<fs::Account> ac = engine_.getRankedAccounts(false);
-        for (int i = 0; i < ac.size(); ++i) { txFromIn_->addItem(qs(ac[i].id)); txToIn_->addItem(qs(ac[i].id)); }
-        if (!pf.isEmpty()) txFromIn_->setEditText(pf); if (!pt.isEmpty()) txToIn_->setEditText(pt); else if (ac.size() >= 2) txToIn_->setCurrentIndex(1);
-        graph_->rebuildFromEngine(freshGraph); refreshInspector(); refreshAccounts(); refreshTx(); refreshAnalysis(); refreshAlerts();
+        const auto accounts = engine_.getRankedAccounts(false);
+        for (const auto& account : accounts) { txFromIn_->addItem(qs(account.id)); txToIn_->addItem(qs(account.id)); }
+        if (!pf.isEmpty()) txFromIn_->setEditText(pf); if (!pt.isEmpty()) txToIn_->setEditText(pt); else if (accounts.size() >= 2) txToIn_->setCurrentIndex(1);
+    }
+    void refreshAccountViews(bool freshGraph = false) {
+        refreshSummary();
+        graph_->rebuildFromEngine(freshGraph); refreshInspector(); refreshAccounts(); refreshAnalysis(); refreshAlerts();
+        refreshTransactionInputs();
+    }
+    void refreshAll(bool freshGraph = false) {
+        refreshAccountViews(freshGraph);
+        refreshTx();
+    }
+    void refreshReviewViews() {
+        refreshSummary();
+        graph_->rebuildFromEngine(false);
+        refreshInspector(); refreshAccounts(); refreshAlerts();
+    }
+    // Keep account selection, graph binding, and all visible data in sync after
+    // replacing the workspace from disk, demo data, or the remote database.
+    void finishWorkspaceLoad(bool bindGraph = false) {
+        const auto ranked = engine_.getRankedAccounts(false);
+        selId_ = ranked.empty() ? std::string() : ranked.front().id;
+        if (bindGraph) graph_->setEngine(&engine_);
+        else graph_->setSelectedAccount(selId_);
+        refreshAll(true);
     }
 private slots:
     void onLoadDemo() {
         engine_.clearAllData(); int al = 0, as = 0, tl = 0, ts = 0; std::string e, f; std::vector<std::string> te; bool fromFiles = false;
         if (engine_.loadAccountsFromFile(dataDir_ + "/accounts.txt", al, as, e) && al > 0) { engine_.loadTransactionsFromFile(dataDir_ + "/transactions.txt", tl, ts, te, f); fromFiles = true; }
         else engine_.generateRealisticDemoDataset();
-        std::vector<fs::Account> rk = engine_.getRankedAccounts(false); selId_ = rk.empty() ? std::string() : rk[0].id; graph_->setSelectedAccount(selId_);
-        refreshAll(true); statusBar()->showMessage(fromFiles ? "Loaded data/accounts.txt and data/transactions.txt." : "Loaded built-in demo dataset.");
+        finishWorkspaceLoad(); statusBar()->showMessage(fromFiles ? "Loaded data/accounts.txt and data/transactions.txt." : "Loaded built-in demo dataset.");
     }
-    void onToggleFreeze() { const fs::Account* cur = engine_.findAccount(selId_); if (!cur) return; fs::Account u = *cur; u.isFrozen = !cur->isFrozen; std::string e; if (engine_.updateAccount(u, e)) refreshAll(false); }
-    void onAddAcc() { AccountDialog d(nullptr, this); if (d.exec() == QDialog::Accepted) { std::string e; fs::Account a = d.result(); if (!engine_.addAccount(a, e)) QMessageBox::warning(this, "Error", qs(e)); else { selId_ = a.id; refreshAll(false); } } }
+    void onToggleFreeze() { const fs::Account* cur = engine_.findAccount(selId_); if (!cur) return; fs::Account u = *cur; u.isFrozen = !cur->isFrozen; std::string e; if (engine_.updateAccount(u, e)) refreshReviewViews(); }
+    void onAddAcc() { AccountDialog d(nullptr, this); if (d.exec() == QDialog::Accepted) { std::string e; fs::Account a = d.result(); if (!engine_.addAccount(a, e)) QMessageBox::warning(this, "Error", qs(e)); else { selId_ = a.id; refreshAccountViews(); } } }
     void onEditAcc() { int r = accTbl_->currentRow(); if (r < 0) return; const fs::Account* ex = engine_.findAccount(accTbl_->item(r, 0)->text().toStdString()); if (!ex) return; AccountDialog d(ex, this); if (d.exec() == QDialog::Accepted) { std::string e; if (!engine_.updateAccount(d.result(), e)) QMessageBox::warning(this, "Error", qs(e)); else refreshAll(false); } }
     void onDelAcc() { int r = accTbl_->currentRow(); if (r < 0) return; std::string id = accTbl_->item(r, 0)->text().toStdString(); if (QMessageBox::question(this, "Delete", "Delete " + qs(id) + "?") == QMessageBox::Yes) { std::string e; if (engine_.deleteAccount(id, e)) { if (selId_ == id) selId_.clear(); refreshAll(false); } } }
     void onSubmitTx() {
@@ -688,8 +711,8 @@ private slots:
         if (!engine_.addTransaction(id, txFromIn_->currentText().trimmed().toStdString(), txToIn_->currentText().trimmed().toStdString(), txAmtIn_->value(), txTimeIn_->text().trimmed().toStdString(), err)) { txFb_->setStyleSheet("color:#F87171;font-weight:600;"); txFb_->setText("Rejected: " + qs(err)); return; }
         txFb_->setStyleSheet("color:#34D399;font-weight:600;"); txFb_->setText("Accepted " + qs(id)); txIdIn_->setText(QString("TX-%1").arg(static_cast<qulonglong>(7001ULL + static_cast<qulonglong>(engine_.transactionCount())))); refreshAll(false);
     }
-    void handleReview(const std::string& dec) { std::string e; if (engine_.reviewNextAlert(dec, alertNote_->text().trimmed().toStdString(), e)) { alertNote_->clear(); refreshAll(false); } }
-    void onUndoReview() { std::string rid, e; if (!engine_.undoLastReview(rid, e)) QMessageBox::information(this, "Undo", qs(e)); else { refreshAll(false); statusBar()->showMessage("Restored " + qs(rid)); } }
+    void handleReview(const std::string& dec) { std::string e; if (engine_.reviewNextAlert(dec, alertNote_->text().trimmed().toStdString(), e)) { alertNote_->clear(); refreshReviewViews(); } }
+    void onUndoReview() { std::string rid, e; if (!engine_.undoLastReview(rid, e)) QMessageBox::information(this, "Undo", qs(e)); else { refreshReviewViews(); statusBar()->showMessage("Restored " + qs(rid)); } }
     void onLoadAccFile() { QString p = QFileDialog::getOpenFileName(this, "Open accounts.txt", qs(dataDir_), "Text (*.txt *.csv)"); if (p.isEmpty()) return; int l, s; std::string e; if (engine_.loadAccountsFromFile(p.toStdString(), l, s, e)) refreshAll(true); else QMessageBox::warning(this, "Error", qs(e)); }
     void onLoadTxFile() { QString p = QFileDialog::getOpenFileName(this, "Open transactions.txt", qs(dataDir_), "Text (*.txt *.csv)"); if (p.isEmpty()) return; int l, s; std::vector<std::string> es; std::string f; if (engine_.loadTransactionsFromFile(p.toStdString(), l, s, es, f)) { refreshAll(false); statusBar()->showMessage(QString("Loaded %1 tx (%2 skipped)").arg(l).arg(s)); } else QMessageBox::warning(this, "Error", qs(f)); }
     void onSaveAll() { QDir().mkpath(qs(dataDir_)); if (engine_.saveAccountsToFile(dataDir_ + "/accounts.txt") && engine_.saveTransactionsToFile(dataDir_ + "/transactions.txt") && engine_.saveAlertsToFile(dataDir_ + "/alerts.txt") && engine_.saveConfig("fraudshield_config.txt")) QMessageBox::information(this, "Saved", "Saved accounts, transactions, alerts & config."); }
@@ -703,8 +726,7 @@ private slots:
         if (!hasRows) { statusBar()->showMessage("Database is empty - use Save to DB first."); return; }
         engine_.clearAllData(); int al = 0, as = 0, tl = 0, ts = 0, ar = 0; std::string e, f; std::vector<std::string> te;
         engine_.loadAccountsFromFile(fa.toStdString(), al, as, e); engine_.loadTransactionsFromFile(ft.toStdString(), tl, ts, te, f); engine_.loadAlertsFromFile(fl.toStdString(), ar);
-        std::vector<fs::Account> rk = engine_.getRankedAccounts(false); selId_ = rk.empty() ? std::string() : rk[0].id; graph_->setSelectedAccount(selId_);
-        refreshAll(true); statusBar()->showMessage(QString("Loaded from DB: %1 accounts, %2 transactions, %3 alerts").arg(al).arg(tl).arg(ar));
+        finishWorkspaceLoad(); statusBar()->showMessage(QString("Loaded from DB: %1 accounts, %2 transactions, %3 alerts").arg(al).arg(tl).arg(ar));
     }
     void onDbSave() {
         fsdb::DbConfig cfg = fsdb::loadDbConfig();
@@ -728,7 +750,7 @@ public:
         int al = 0, as = 0, tl = 0, ts = 0, ar = 0; std::string e, f; std::vector<std::string> te;
         if (engine_.loadAccountsFromFile(dataDir_ + "/accounts.txt", al, as, e) && al > 0) { engine_.loadTransactionsFromFile(dataDir_ + "/transactions.txt", tl, ts, te, f); engine_.loadAlertsFromFile(dataDir_ + "/alerts.txt", ar); }
         else { engine_.generateRealisticDemoDataset(); selId_ = "ACC-1001"; }
-        graph_->setEngine(&engine_); refreshAll(true);
+        finishWorkspaceLoad(true);
     }
 };
 } // namespace fsgui

@@ -1,16 +1,36 @@
-FraudShield — Smart Banking Fraud Detection & Risk Alert System
+# FraudShield
 
-Course: Data Structures Lab (BSCS-III, Section C) — Air University, Islamabad
-Submitted to: Dr. Earum Mushtaq
-Group Members: Fahad Zubair (2501294), Muhammad Hassan Farooq (2501351), Muhammad Hassan Khan (2501243)
+FraudShield is a C++17 and Qt 6 desktop application for exploring bank transactions, flagging suspicious activity, and reviewing fraud alerts.
 
-Compact 3-File C++17 Architecture (<500 lines per file)
-backend.hpp — Custom data structures (DynArray, Stack, Queue, Deque, HashTable, MaxHeap, TransactionGraph) with zero STL containers, 5-stage fraud pipeline, .txt storage, report export, and unit tests.
-gui.hpp — Qt 6 Widgets dark SOC GUI (FraudShieldWindow, interactive NetworkGraphWidget, dialogs).
-main.cpp — Launches Qt 6 GUI (or runs unit tests with --test).
-Build & Run
-powershell
-cmake -B build -G "Ninja" -DCMAKE_PREFIX_PATH="C:\Qt\6.12.1\mingw_64"
+## Project files
+
+- `backend.hpp` contains account and transaction models, the transaction graph, fraud analysis, file persistence, and backend checks. Most storage uses standard library containers.
+- `stack.hpp` implements the undo history stack for alert reviews.
+- `max_heap.hpp` implements account ranking by risk score.
+- `gui.hpp` contains the Qt interface, including the interactive transaction graph and dashboard.
+- `dbsync.hpp` contains the optional HTTP client for loading and saving data through the configured remote service.
+- `main.cpp` starts the desktop application or runs backend checks with `--test`.
+- `data/` contains the local account, transaction, and alert files loaded by the app.
+
+## Build
+
+Install Qt 6 with the Widgets and Network modules and CMake. Configure `CMAKE_PREFIX_PATH` to the Qt installation if CMake cannot locate Qt automatically.
+
+```powershell
+cmake -S . -B build -DCMAKE_PREFIX_PATH="C:\Qt\<version>\<kit>"
 cmake --build build
-.\build\FraudShield.exe --test
-.\build\FraudShield.exe
+```
+
+Run the application with `build\FraudShield.exe`. Run the included backend checks with `build\FraudShield.exe --test`.
+
+## Local data
+
+The app reads and writes `data/accounts.txt`, `data/transactions.txt`, and `data/alerts.txt`, plus `fraudshield_config.txt` for detection settings. The startup code searches upward from the executable directory for the project data/config files.
+
+## Optional remote database
+
+The Storage page can load from or save to the configured remote service. Create `fraudshield_db.txt` beside the app configuration with `host`, `port`, and `token` values. See [SETUP.md](SETUP.md) for the server setup notes.
+
+## Interface
+
+The Qt interface uses a white and black high contrast theme, with separate colors for risk levels and alerts.
