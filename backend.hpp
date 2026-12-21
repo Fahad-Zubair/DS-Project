@@ -20,6 +20,8 @@
 #include <sstream>
 #include <string>
 #include "stack.hpp"
+#include "backend_demo.hpp"
+#include "backend_tests.hpp"
 
 using namespace std;
 namespace fs {
@@ -1069,5 +1071,4 @@ namespace fs {
 }
 // namespace fs
 
-#include "backend_demo.hpp"
-#include "backend_tests.hpp"
+
