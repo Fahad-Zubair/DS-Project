@@ -1,4 +1,4 @@
-QT += core gui widgets
+QT += core gui widgets network
 
 CONFIG += c++17
 
@@ -7,6 +7,7 @@ TEMPLATE = app
 
 HEADERS += \
     backend.hpp \
+    dbsync.hpp \
     gui.hpp
 
 SOURCES += \

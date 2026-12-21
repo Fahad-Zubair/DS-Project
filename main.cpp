@@ -9,10 +9,10 @@
 int main(int argc, char* argv[]) {
     for (int i = 1; i < argc; ++i) {
         if (std::string(argv[i]) == "--test") {
-            fs::DynArray<fs::TestResult> rs = fs::FraudEngine::runAllUnitTests();
+            std::vector<fs::TestResult> rs = fs::FraudEngine::runAllUnitTests();
             int pass = 0;
             std::cout << "=== FraudShield Unit & Edge-Case Test Suite ===\n";
-            for (int r = 0; r < rs.size(); ++r) {
+            for (size_t r = 0; r < rs.size(); ++r) {
                 std::cout << (rs[r].passed ? "[PASS] " : "[FAIL] ") << rs[r].name << " -> " << rs[r].message << "\n";
                 if (rs[r].passed) ++pass;
             }
@@ -27,8 +27,14 @@ int main(int argc, char* argv[]) {
     app.setStyleSheet(fsgui::buildAppStyleSheet());
 
     QString ad = QCoreApplication::applicationDirPath();
-    if (!QFileInfo::exists("fraudshield_config.txt") && QFileInfo::exists(ad + "/../fraudshield_config.txt")) QDir::setCurrent(ad + "/..");
-    else if (!QFileInfo::exists("fraudshield_config.txt") && QFileInfo::exists(ad + "/../../fraudshield_config.txt")) QDir::setCurrent(ad + "/../..");
+    // Find the project folder (works for build/, build/Release/, out/build/x64-Debug/, etc.)
+    if (!QFileInfo::exists("fraudshield_config.txt")) {
+        QString up = ad;
+        for (int i = 0; i < 6; ++i) {
+            up += "/..";
+            if (QFileInfo::exists(up + "/fraudshield_config.txt")) { QDir::setCurrent(up); break; }
+        }
+    }
 
     fsgui::FraudShieldWindow win;
     win.show();

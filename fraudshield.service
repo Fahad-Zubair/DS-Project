@@ -1,0 +1,13 @@
+[Unit]
+Description=FraudShield DB server
+After=network-online.target tailscaled.service
+
+[Service]
+WorkingDirectory=/opt/fraudshield
+Environment=FRAUDSHIELD_TOKEN=CHANGE_ME
+ExecStart=/usr/bin/python3 /opt/fraudshield/fraudshield_server.py
+Restart=always
+User=%i
+
+[Install]
+WantedBy=multi-user.target

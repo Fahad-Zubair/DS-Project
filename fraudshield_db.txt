@@ -1,0 +1,4 @@
+# Put this file next to fraudshield_config.txt
+host=100.90.147.44
+port=8765
+token=encryptedTokenxyz@#

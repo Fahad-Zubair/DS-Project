@@ -1,14 +1,23 @@
 #pragma once
-// FraudShield - Qt 6 Widgets Professional GUI (Single-File UI Layer)
+// FraudShield - Qt 6 Widgets GUI using standard-library container types.
 #include "backend.hpp"
+#include "dbsync.hpp"
 #include <QtWidgets>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPainterPath>
 #include <QWheelEvent>
+#include <algorithm>
 #include <cmath>
+#include <unordered_map>
+#include <vector>
 
 namespace fsgui {
+
+inline QPointF* mapFind(std::unordered_map<std::string, QPointF>& values, const std::string& key) {
+    auto it = values.find(key);
+    return it == values.end() ? nullptr : &it->second;
+}
 
 inline QString qs(const std::string& s) { return QString::fromStdString(s); }
 inline QString moneyQ(double v) { return qs(fs::formatMoney(v)); }
@@ -65,18 +74,19 @@ class NetworkGraphWidget : public QWidget {
     struct VNode { std::string id, name, riskLevel = "LOW"; int score = 0; bool frozen = false, vis = true; double x = 0, y = 0, vx = 0, vy = 0; };
     struct VEdge { int u = -1, v = -1; double amount = 0; bool isCycle = false; };
     const fs::FraudEngine* engine_ = nullptr;
-    fs::DynArray<VNode> nodes_; fs::DynArray<VEdge> edges_;
-    fs::HashTable<std::string, int> idToIdx_; fs::HashTable<std::string, QPointF> savedPos_;
+    std::vector<VNode> nodes_; std::vector<VEdge> edges_;
+    std::unordered_map<std::string, int> idToIdx_; std::unordered_map<std::string, QPointF> savedPos_;
     bool suspOnly_ = false, showAmt_ = false, panning_ = false, needFit_ = true;
     std::string selId_, hovId_; double zoom_ = 1.0; QPointF pan_{0, 0}, lastMouse_; int dragIdx_ = -1;
 
     QPointF toScreen(double wx, double wy) const { return {width() * 0.5 + pan_.x() + wx * zoom_, height() * 0.5 + pan_.y() + wy * zoom_}; }
     QPointF toWorld(const QPointF& sp) const { return {(sp.x() - width() * 0.5 - pan_.x()) / zoom_, (sp.y() - height() * 0.5 - pan_.y()) / zoom_}; }
     int hitNode(const QPointF& sp) const {
-        for (int i = nodes_.size() - 1; i >= 0; --i) if (nodes_[i].vis) {
-            QPointF c = toScreen(nodes_[i].x, nodes_[i].y);
-            double r = (nodes_[i].riskLevel == "HIGH" ? 24.0 : 20.0) * fs::fsMax(0.75, zoom_), dx = sp.x() - c.x(), dy = sp.y() - c.y();
-            if (dx * dx + dy * dy <= r * r) return i;
+        for (size_t i = nodes_.size(); i > 0; --i) if (nodes_[i - 1].vis) {
+            const VNode& node = nodes_[i - 1];
+            QPointF c = toScreen(node.x, node.y);
+            double r = (node.riskLevel == "HIGH" ? 24.0 : 20.0) * std::max(0.75, zoom_), dx = sp.x() - c.x(), dy = sp.y() - c.y();
+            if (dx * dx + dy * dy <= r * r) return static_cast<int>(i - 1);
         }
         return -1;
     }
@@ -86,26 +96,26 @@ public:
     void setSuspiciousOnly(bool b) { suspOnly_ = b; rebuildFromEngine(false); }
     void setShowAmounts(bool b) { showAmt_ = b; update(); }
     void setSelectedAccount(const std::string& id) { selId_ = id; update(); }
-    void zoomBy(double f) { zoom_ = fs::fsMax(0.35, fs::fsMin(2.8, zoom_ * f)); update(); }
+    void zoomBy(double f) { zoom_ = std::max(0.35, std::min(2.8, zoom_ * f)); update(); }
     void fitNow() {
         double mnx = 1e9, mny = 1e9, mxx = -1e9, mxy = -1e9; int c = 0;
-        for (int i = 0; i < nodes_.size(); ++i) if (nodes_[i].vis) { ++c; mnx = fs::fsMin(mnx, nodes_[i].x); mxx = fs::fsMax(mxx, nodes_[i].x); mny = fs::fsMin(mny, nodes_[i].y); mxy = fs::fsMax(mxy, nodes_[i].y); }
+        for (int i = 0; i < nodes_.size(); ++i) if (nodes_[i].vis) { ++c; mnx = std::min(mnx, nodes_[i].x); mxx = std::max(mxx, nodes_[i].x); mny = std::min(mny, nodes_[i].y); mxy = std::max(mxy, nodes_[i].y); }
         if (!c) { zoom_ = 1.0; pan_ = {0, 0}; return; }
         double bw = mxx - mnx + 130.0, bh = mxy - mny + 200.0;
-        zoom_ = fs::fsMax(0.35, fs::fsMin(1.4, fs::fsMin(width() / bw, height() / bh))); pan_ = QPointF(-(mnx + mxx) * 0.5 * zoom_, -(mny + mxy) * 0.5 * zoom_ - 22.0);
+        zoom_ = std::max(0.35, std::min(1.4, std::min(width() / bw, height() / bh))); pan_ = QPointF(-(mnx + mxx) * 0.5 * zoom_, -(mny + mxy) * 0.5 * zoom_ - 22.0);
     }
     void resetView() { needFit_ = true; update(); }
     void applyCircularLayout() {
         int vc = 0; for (int i = 0; i < nodes_.size(); ++i) if (nodes_[i].vis) ++vc; if (!vc) return;
-        double rad = fs::fsMax(155.0, vc * 17.5);
+        double rad = std::max(155.0, vc * 17.5);
         for (int i = 0, k = 0; i < nodes_.size(); ++i) if (nodes_[i].vis) {
             double ang = (6.28318530718 * k++) / vc - 1.5707963;
-            nodes_[i].x = rad * std::cos(ang); nodes_[i].y = rad * std::sin(ang); savedPos_.put(nodes_[i].id, QPointF(nodes_[i].x, nodes_[i].y));
+            nodes_[i].x = rad * std::cos(ang); nodes_[i].y = rad * std::sin(ang); savedPos_.insert_or_assign(nodes_[i].id, QPointF(nodes_[i].x, nodes_[i].y));
         }
         needFit_ = true; update();
     }
     void runForceRelaxation(int iters = 100) {
-        int n = nodes_.size(); if (n <= 1) return;
+        int n = static_cast<int>(nodes_.size()); if (n <= 1) return;
         for (int it = 0; it < iters; ++it) {
             for (int i = 0; i < n; ++i) nodes_[i].vx = nodes_[i].vy = 0;
             for (int i = 0; i < n; ++i) if (nodes_[i].vis) for (int j = i + 1; j < n; ++j) if (nodes_[j].vis) {
@@ -121,38 +131,38 @@ public:
                 nodes_[i].vx -= nodes_[i].x * 0.018; nodes_[i].vy -= nodes_[i].y * 0.018;
                 double s = std::sqrt(nodes_[i].vx * nodes_[i].vx + nodes_[i].vy * nodes_[i].vy);
                 if (s > 18.0) { nodes_[i].vx = nodes_[i].vx / s * 18.0; nodes_[i].vy = nodes_[i].vy / s * 18.0; }
-                nodes_[i].x += nodes_[i].vx; nodes_[i].y += nodes_[i].vy; savedPos_.put(nodes_[i].id, QPointF(nodes_[i].x, nodes_[i].y));
+                nodes_[i].x += nodes_[i].vx; nodes_[i].y += nodes_[i].vy; savedPos_.insert_or_assign(nodes_[i].id, QPointF(nodes_[i].x, nodes_[i].y));
             }
         }
         needFit_ = true; update();
     }
     void rebuildFromEngine(bool fresh) {
         if (fresh) savedPos_.clear(); nodes_.clear(); edges_.clear(); idToIdx_.clear(); if (!engine_) { update(); return; }
-        fs::DynArray<fs::Account> accs = engine_->getRankedAccounts(false); fs::DynArray<fs::GraphEdge> allE = engine_->graph().allEdges();
-        fs::HashTable<std::string, bool> visSet(accs.size() * 2 + 7);
-        for (int i = 0; i < accs.size(); ++i) if (!suspOnly_ || accs[i].riskScore > 0) visSet.put(accs[i].id, true);
+        std::vector<fs::Account> accs = engine_->getRankedAccounts(false); std::vector<fs::GraphEdge> allE = engine_->graph().allEdges();
+        std::unordered_map<std::string, bool> visSet(accs.size() * 2 + 7);
+        for (int i = 0; i < accs.size(); ++i) if (!suspOnly_ || accs[i].riskScore > 0) visSet.insert_or_assign(accs[i].id, true);
         if (suspOnly_) for (int e = 0; e < allE.size(); ++e) {
             const fs::Account* fa = engine_->findAccount(allE[e].fromId), * ta = engine_->findAccount(allE[e].toId);
-            if ((fa && fa->riskScore > 0) || (ta && ta->riskScore > 0)) { visSet.put(allE[e].fromId, true); visSet.put(allE[e].toId, true); }
+            if ((fa && fa->riskScore > 0) || (ta && ta->riskScore > 0)) { visSet.insert_or_assign(allE[e].fromId, true); visSet.insert_or_assign(allE[e].toId, true); }
         }
         int vc = 0;
         for (int i = 0; i < accs.size(); ++i) {
-            VNode vn{accs[i].id, accs[i].name, accs[i].riskLevel, accs[i].riskScore, accs[i].isFrozen, visSet.contains(accs[i].id), 0, 0, 0, 0};
-            if (vn.vis) ++vc; idToIdx_.put(vn.id, nodes_.size()); nodes_.pushBack(vn);
+            VNode vn{accs[i].id, accs[i].name, accs[i].riskLevel, accs[i].riskScore, accs[i].isFrozen, visSet.find(accs[i].id) != visSet.end(), 0, 0, 0, 0};
+            if (vn.vis) ++vc; idToIdx_.insert_or_assign(vn.id, static_cast<int>(nodes_.size())); nodes_.push_back(vn);
         }
-        bool needLay = false; double rad = fs::fsMax(155.0, vc * 17.5);
+        bool needLay = false; double rad = std::max(155.0, vc * 17.5);
         for (int i = 0, k = 0; i < nodes_.size(); ++i) {
-            if (const QPointF* p = savedPos_.get(nodes_[i].id); p && !fresh) { nodes_[i].x = p->x(); nodes_[i].y = p->y(); }
-            else { needLay = true; double ang = (6.28318530718 * k) / fs::fsMax(1, vc) - 1.5707963; nodes_[i].x = rad * std::cos(ang); nodes_[i].y = rad * std::sin(ang); savedPos_.put(nodes_[i].id, QPointF(nodes_[i].x, nodes_[i].y)); }
+            if (const QPointF* p = mapFind(savedPos_, nodes_[i].id); p && !fresh) { nodes_[i].x = p->x(); nodes_[i].y = p->y(); }
+            else { needLay = true; double ang = (6.28318530718 * k) / std::max(1, vc) - 1.5707963; nodes_[i].x = rad * std::cos(ang); nodes_[i].y = rad * std::sin(ang); savedPos_.insert_or_assign(nodes_[i].id, QPointF(nodes_[i].x, nodes_[i].y)); }
             if (nodes_[i].vis) ++k;
         }
-        fs::HashTable<std::string, int> pairIdx(allE.size() * 2 + 7);
+        std::unordered_map<std::string, int> pairIdx(allE.size() * 2 + 7);
         for (int i = 0; i < allE.size(); ++i) {
-            const int* u = idToIdx_.get(allE[i].fromId), * v = idToIdx_.get(allE[i].toId);
+            const int* u = fs::mapFind(idToIdx_, allE[i].fromId), * v = fs::mapFind(idToIdx_, allE[i].toId);
             if (!u || !v || !nodes_[*u].vis || !nodes_[*v].vis) continue;
             std::string key = allE[i].fromId + "->" + allE[i].toId;
-            if (int* ex = pairIdx.get(key)) { edges_[*ex].amount += allE[i].amount; if (allE[i].isCycleEdge) edges_[*ex].isCycle = true; }
-            else { pairIdx.put(key, edges_.size()); edges_.pushBack(VEdge{*u, *v, allE[i].amount, allE[i].isCycleEdge}); }
+            if (int* ex = fs::mapFind(pairIdx, key)) { edges_[*ex].amount += allE[i].amount; if (allE[i].isCycleEdge) edges_[*ex].isCycle = true; }
+            else { pairIdx.insert_or_assign(key, static_cast<int>(edges_.size())); edges_.push_back(VEdge{*u, *v, allE[i].amount, allE[i].isCycleEdge}); }
         }
         if (needLay) needFit_ = true; if (needLay && vc > 1) runForceRelaxation(90); else update();
     }
@@ -173,8 +183,8 @@ protected:
             if ((hi ? 2 : (e.isCycle ? 1 : 0)) != pass) continue;
             QPointF p1 = toScreen(nodes_[e.u].x, nodes_[e.u].y), p2 = toScreen(nodes_[e.v].x, nodes_[e.v].y);
             double dx = p2.x() - p1.x(), dy = p2.y() - p1.y(), d = std::sqrt(dx * dx + dy * dy); if (d < 1.0) continue;
-            double ux = dx / d, uy = dy / d, r1 = (nodes_[e.u].riskLevel == "HIGH" ? 24.0 : 20.0) * fs::fsMax(0.75, zoom_), r2 = (nodes_[e.v].riskLevel == "HIGH" ? 24.0 : 20.0) * fs::fsMax(0.75, zoom_);
-            bool crv = hasRev(e.u, e.v); double off = crv ? 22.0 * fs::fsMax(0.7, zoom_) : 0.0;
+            double ux = dx / d, uy = dy / d, r1 = (nodes_[e.u].riskLevel == "HIGH" ? 24.0 : 20.0) * std::max(0.75, zoom_), r2 = (nodes_[e.v].riskLevel == "HIGH" ? 24.0 : 20.0) * std::max(0.75, zoom_);
+            bool crv = hasRev(e.u, e.v); double off = crv ? 22.0 * std::max(0.7, zoom_) : 0.0;
             QPointF mid((p1.x() + p2.x()) * 0.5 - uy * off, (p1.y() + p2.y()) * 0.5 + ux * off), sp(p1.x() + ux * r1, p1.y() + uy * r1);
             QPointF dv = crv ? (p2 - mid) : QPointF(dx, dy); double dl = std::sqrt(dv.x() * dv.x() + dv.y() * dv.y()); if (dl < 1.0) continue;
             double ax = dv.x() / dl, ay = dv.y() / dl; QPointF ep(p2.x() - ax * (r2 + 3.0), p2.y() - ay * (r2 + 3.0));
@@ -196,7 +206,7 @@ protected:
             const VNode& n = nodes_[i]; QPointF c = toScreen(n.x, n.y);
             bool isNb = selId_.empty() || n.id == selId_;
             if (!isNb) for (int k = 0; k < edges_.size(); ++k) if ((edges_[k].u == i && nodes_[edges_[k].v].id == selId_) || (edges_[k].v == i && nodes_[edges_[k].u].id == selId_)) { isNb = true; break; }
-            p.setOpacity(isNb ? 1.0 : 0.3); double r = (n.riskLevel == "HIGH" ? 23.0 : 19.0) * fs::fsMax(0.75, zoom_);
+            p.setOpacity(isNb ? 1.0 : 0.3); double r = (n.riskLevel == "HIGH" ? 23.0 : 19.0) * std::max(0.75, zoom_);
             QColor fc = n.riskLevel == "HIGH" ? QColor("#991B1B") : (n.riskLevel == "MEDIUM" ? QColor("#92400E") : QColor("#064E3B"));
             QColor rc = n.riskLevel == "HIGH" ? QColor("#EF4444") : (n.riskLevel == "MEDIUM" ? QColor("#F59E0B") : QColor("#10B981"));
             bool sel = (n.id == selId_);
@@ -221,7 +231,7 @@ protected:
     }
     void mouseMoveEvent(QMouseEvent* e) override {
         QPointF cur = e->position(), d = cur - lastMouse_; lastMouse_ = cur;
-        if (dragIdx_ >= 0) { QPointF w = toWorld(cur); nodes_[dragIdx_].x = w.x(); nodes_[dragIdx_].y = w.y(); savedPos_.put(nodes_[dragIdx_].id, w); update(); }
+        if (dragIdx_ >= 0) { QPointF w = toWorld(cur); nodes_[dragIdx_].x = w.x(); nodes_[dragIdx_].y = w.y(); savedPos_.insert_or_assign(nodes_[dragIdx_].id, w); update(); }
         else if (panning_) { pan_ += d; update(); }
         else { int h = hitNode(cur); std::string id = h >= 0 ? nodes_[h].id : ""; if (id != hovId_) { hovId_ = id; setCursor(h >= 0 ? Qt::PointingHandCursor : Qt::OpenHandCursor); setToolTip(h >= 0 ? qs(nodes_[h].id + " - " + nodes_[h].name + " (" + std::to_string(nodes_[h].score) + "/100)") : ""); update(); } }
     }
@@ -252,11 +262,11 @@ class TestRunnerDialog : public QDialog {
 public:
     explicit TestRunnerDialog(QWidget* p = nullptr) : QDialog(p) {
         setWindowTitle("FraudShield Automated Tests"); resize(700, 400);
-        auto* lay = new QVBoxLayout(this); fs::DynArray<fs::TestResult> rs = fs::FraudEngine::runAllUnitTests();
+        auto* lay = new QVBoxLayout(this); std::vector<fs::TestResult> rs = fs::FraudEngine::runAllUnitTests();
         int pass = 0; for (int i = 0; i < rs.size(); ++i) if (rs[i].passed) ++pass;
         auto* hdr = new QLabel(QString("Verification Complete: %1 / %2 Passed").arg(pass).arg(rs.size()));
         hdr->setObjectName("PageTitle"); hdr->setStyleSheet(pass == rs.size() ? "color:#34D399;" : "color:#F87171;"); lay->addWidget(hdr);
-        auto* tbl = new QTableWidget(rs.size(), 3); tbl->setHorizontalHeaderLabels({"Test Suite", "Status", "Details"});
+        auto* tbl = new QTableWidget(static_cast<int>(rs.size()), 3); tbl->setHorizontalHeaderLabels({"Test Suite", "Status", "Details"});
         tbl->horizontalHeader()->setSectionResizeMode(2, QHeaderView::Stretch); tbl->verticalHeader()->setVisible(false); tbl->setEditTriggers(QAbstractItemView::NoEditTriggers); tbl->setAlternatingRowColors(true);
         for (int i = 0; i < rs.size(); ++i) {
             tbl->setItem(i, 0, new QTableWidgetItem(qs(rs[i].name)));
@@ -270,9 +280,9 @@ public:
 class FraudShieldWindow : public QMainWindow {
     Q_OBJECT
     fs::FraudEngine engine_; std::string dataDir_ = "data", selId_;
-    QStackedWidget* pages_ = nullptr; fs::DynArray<QPushButton*> navBtns_;
+    QStackedWidget* pages_ = nullptr; std::vector<QPushButton*> navBtns_;
     QLabel *topTitle_ = nullptr, *topPill_ = nullptr, *kpiAcc_ = nullptr, *kpiSusp_ = nullptr, *kpiHigh_ = nullptr, *kpiAlert_ = nullptr, *kpiFrozen_ = nullptr, *distLbl_ = nullptr, *guideScore_ = nullptr, *inspConn_ = nullptr;
-    fs::DynArray<QLabel*> guideLbls_;
+    std::vector<QLabel*> guideLbls_;
     NetworkGraphWidget* graph_ = nullptr;
     QLabel *inspName_ = nullptr, *inspBadge_ = nullptr, *inspMeta_ = nullptr, *inspFlags_ = nullptr, *inspWin_ = nullptr, *accHint_ = nullptr;
     QProgressBar* inspBar_ = nullptr; QPushButton* inspFrzBtn_ = nullptr;
@@ -324,7 +334,7 @@ class FraudShieldWindow : public QMainWindow {
         auto* bs = new QLabel("Fraud Detection & Risk Alert Center"); bs->setStyleSheet("font-size:11px;color:#38BDF8;font-weight:600;margin-bottom:8px;");
         sl->addWidget(bt); sl->addWidget(bs);
         const char* navs[7][2] = {
-            {"🛰  Network & Dashboard", "Network Overview & Risk Dashboard"}, {"👤  Accounts Manager", "Account Profiles (HashTable O(1))"},
+            {"🛰  Network & Dashboard", "Network Overview & Risk Dashboard"}, {"👤  Accounts Manager", "Account Profiles (unordered_map O(1) avg)"},
             {"💸  Transactions & Entry", "Transaction Ledger & Live Entry"}, {"🔎  Pattern & Risk Analysis", "Patterns, Clusters & Heap Ranking"},
             {"🚨  Alert Investigation Desk", "Alert Queue (FIFO) & Undo Stack"}, {"⚙  Storage, Config & Tests", "Storage, Thresholds & Complexity"},
             {"📘  How Fraud Is Detected", "Detection Rules, Thresholds & Risk Scoring"}
@@ -332,7 +342,7 @@ class FraudShieldWindow : public QMainWindow {
         for (int i = 0; i < 7; ++i) {
             auto* b = new QPushButton(QString::fromUtf8(navs[i][0]).replace("&", "&&")); b->setObjectName("NavBtn"); b->setCursor(Qt::PointingHandCursor);
             QString tt = navs[i][1]; connect(b, &QPushButton::clicked, this, [this, i, tt]() { switchPage(i, tt); });
-            sl->addWidget(b); navBtns_.pushBack(b);
+            sl->addWidget(b); navBtns_.push_back(b);
         }
         sl->addStretch();
         auto* dCard = makeCard("Quick Actions");
@@ -356,7 +366,7 @@ class FraudShieldWindow : public QMainWindow {
         {
             auto* p = new QWidget(); auto* l = new QVBoxLayout(p); l->setContentsMargins(16,14,16,12); l->setSpacing(10);
             auto* kr = new QHBoxLayout(); kr->setSpacing(10);
-            kr->addWidget(makeKpi("Monitored Accounts", "HashTable O(1)", "#A78BFA", kpiAcc_));
+            kr->addWidget(makeKpi("Monitored Accounts", "unordered_map O(1) avg", "#A78BFA", kpiAcc_));
             kr->addWidget(makeKpi("Suspicious Accounts", "Risk Score > 0", "#F59E0B", kpiSusp_));
             kr->addWidget(makeKpi("High-Risk (>70)", "Critical Tier", "#EF4444", kpiHigh_));
             kr->addWidget(makeKpi("Pending Alerts", "FIFO Queue", "#06B6D4", kpiAlert_));
@@ -399,7 +409,7 @@ class FraudShieldWindow : public QMainWindow {
             accFilter_ = new QComboBox(); accFilter_->addItems({"All Tiers", "HIGH (>70)", "MEDIUM (40-70)", "LOW (<40)"}); accSuspOnly_ = new QCheckBox("Suspicious Only");
             auto* bA = new QPushButton("+ Add"); bA->setObjectName("PrimaryBtn"); auto* bE = new QPushButton("Edit"); auto* bD = new QPushButton("Delete"); bD->setObjectName("DangerBtn");
             tb1->addWidget(accSearch_, 2); tb1->addWidget(accFilter_); tb1->addWidget(accSuspOnly_); tb1->addWidget(bA); tb1->addWidget(bE); tb1->addWidget(bD);
-            qobject_cast<QVBoxLayout*>(tc->layout())->addLayout(tb1); accHint_ = new QLabel("Sorted via Heap Sort."); accHint_->setObjectName("Muted"); tc->layout()->addWidget(accHint_); l->addWidget(tc);
+            qobject_cast<QVBoxLayout*>(tc->layout())->addLayout(tb1); accHint_ = new QLabel("Sorted with the custom MaxHeap."); accHint_->setObjectName("Muted"); tc->layout()->addWidget(accHint_); l->addWidget(tc);
             accTbl_ = makeTable({"ID", "Name", "Phone", "Address", "Device", "Balance", "Score", "Tier", "Status", "Signals"}); l->addWidget(accTbl_, 1);
             connect(accSearch_, &QLineEdit::textChanged, this, &FraudShieldWindow::refreshAccounts); connect(accFilter_, &QComboBox::currentIndexChanged, this, &FraudShieldWindow::refreshAccounts);
             connect(accSuspOnly_, &QCheckBox::toggled, this, &FraudShieldWindow::refreshAccounts); connect(bA, &QPushButton::clicked, this, &FraudShieldWindow::onAddAcc);
@@ -412,7 +422,7 @@ class FraudShieldWindow : public QMainWindow {
             auto* lc = new QWidget(); lc->setFixedWidth(335); auto* ll = new QVBoxLayout(lc); ll->setContentsMargins(0,0,0,0); ll->setSpacing(10);
             auto* ec = makeCard("New Live Transaction"); auto* fm = new QFormLayout();
             auto* idr = new QHBoxLayout(); txIdIn_ = new QLineEdit(); auto* bAid = new QPushButton("Auto"); bAid->setFixedWidth(64);
-            connect(bAid, &QPushButton::clicked, this, [this]() { txIdIn_->setText(QString("TX-%1").arg(7001 + engine_.transactionCount())); });
+            connect(bAid, &QPushButton::clicked, this, [this]() { txIdIn_->setText(QString("TX-%1").arg(static_cast<qulonglong>(7001ULL + static_cast<qulonglong>(engine_.transactionCount())))); });
             idr->addWidget(txIdIn_); idr->addWidget(bAid);
             txFromIn_ = new QComboBox(); txFromIn_->setEditable(true); txToIn_ = new QComboBox(); txToIn_->setEditable(true);
             txAmtIn_ = new QDoubleSpinBox(); txAmtIn_->setRange(-1e6, 1e9); txAmtIn_->setPrefix("Rs. "); txAmtIn_->setValue(95000);
@@ -439,7 +449,7 @@ class FraudShieldWindow : public QMainWindow {
             patTbl_ = makeTable({"ID", "Pattern", "Account", "Points", "Timestamp", "Evidence"});
             lnkTbl_ = makeTable({"Group", "Status", "Accounts", "Shared Attributes"});
             rnkTbl_ = makeTable({"Rank", "Account", "Name", "Score", "Tier", "Circular", "Fan", "Struct", "Linked", "Pass-Thru", "Receiver"});
-            tabs->addTab(patTbl_, "Detected Patterns (DFS && Deque)"); tabs->addTab(lnkTbl_, "Linked Clusters (Hash + DFS)"); tabs->addTab(rnkTbl_, "Risk Leaderboard (Heap Sort)");
+            tabs->addTab(patTbl_, "Detected Patterns (DFS && deque)"); tabs->addTab(lnkTbl_, "Linked Clusters (unordered_map + DFS)"); tabs->addTab(rnkTbl_, "Risk Leaderboard (Custom MaxHeap)");
             l->addWidget(tabs); pages_->addWidget(p);
         }
         // Page 4: Alert Investigation Desk
@@ -447,7 +457,7 @@ class FraudShieldWindow : public QMainWindow {
             auto* p = new QWidget(); auto* l = new QVBoxLayout(p); l->setContentsMargins(16,14,16,12); l->setSpacing(10);
             qStats_ = new QLabel("Pending: 0 | Undo Stack: 0"); qStats_->setStyleSheet("font-weight:600;color:#38BDF8;"); l->addWidget(qStats_);
             auto* sp = new QSplitter(Qt::Horizontal);
-            auto* dc = makeCard("Active Alert (Oldest First — FIFO Queue)"); auto* dl = qobject_cast<QVBoxLayout*>(dc->layout());
+            auto* dc = makeCard("Active Alert (Oldest First — FIFO deque)"); auto* dl = qobject_cast<QVBoxLayout*>(dc->layout());
             auto* tr = new QHBoxLayout(); actHdr_ = new QLabel("No Pending Alerts"); actHdr_->setStyleSheet("font-size:16px;font-weight:700;");
             actSev_ = new QLabel("CLEAR"); actSev_->setAlignment(Qt::AlignCenter); actSev_->setFixedWidth(90); tr->addWidget(actHdr_); tr->addStretch(); tr->addWidget(actSev_); dl->addLayout(tr);
             actMeta_ = new QLabel("-"); actMeta_->setObjectName("Muted"); dl->addWidget(actMeta_);
@@ -463,7 +473,7 @@ class FraudShieldWindow : public QMainWindow {
             connect(btnDism_, &QPushButton::clicked, this, [this]() { handleReview("DISMISSED"); });
             connect(btnUndo_, &QPushButton::clicked, this, &FraudShieldWindow::onUndoReview);
             auto* rw = new QWidget(); auto* rvl = new QVBoxLayout(rw); rvl->setContentsMargins(0,0,0,0); rvl->setSpacing(10);
-            auto* qc = makeCard("Pending Queue (FIFO)"); pqTbl_ = makeTable({"Alert ID", "Account", "Pattern", "Severity", "Timestamp"}); qc->layout()->addWidget(pqTbl_);
+            auto* qc = makeCard("Pending Alerts (FIFO deque)"); pqTbl_ = makeTable({"Alert ID", "Account", "Pattern", "Severity", "Timestamp"}); qc->layout()->addWidget(pqTbl_);
             auto* hc = makeCard("Reviewed History (Undo Stack)"); revTbl_ = makeTable({"Alert ID", "Account", "Pattern", "Outcome", "Note"}); hc->layout()->addWidget(revTbl_);
             rvl->addWidget(qc, 1); rvl->addWidget(hc, 1); sp->addWidget(dc); sp->addWidget(rw); sp->setStretchFactor(0, 5); sp->setStretchFactor(1, 6);
             l->addWidget(sp, 1); pages_->addWidget(p);
@@ -479,6 +489,11 @@ class FraudShieldWindow : public QMainWindow {
             connect(b3, &QPushButton::clicked, this, &FraudShieldWindow::onSaveAll); connect(b4, &QPushButton::clicked, this, &FraudShieldWindow::onExportReport);
             connect(b5, &QPushButton::clicked, this, [this]() { engine_.clearAllData(); selId_.clear(); refreshAll(true); });
 
+            auto* dbc = makeCard("Database (Ubuntu server over Tailscale - fraudshield_db.txt)"); auto* db = new QHBoxLayout();
+            auto* d1 = new QPushButton("Load from DB"); auto* d2 = new QPushButton("Save to DB"); d2->setObjectName("PrimaryBtn");
+            db->addWidget(d1); db->addWidget(d2); db->addStretch(); qobject_cast<QVBoxLayout*>(dbc->layout())->addLayout(db); l->addWidget(dbc);
+            connect(d1, &QPushButton::clicked, this, &FraudShieldWindow::onDbLoad); connect(d2, &QPushButton::clicked, this, &FraudShieldWindow::onDbSave);
+
             auto* cfc = makeCard("Risk Scoring & Thresholds (fraudshield_config.txt)"); auto* cg = new QGridLayout();
             auto mkSp = [](int lo, int hi) { auto* s = new QSpinBox(); s->setRange(lo, hi); return s; };
             cfgLim_ = new QDoubleSpinBox(); cfgLim_->setRange(1000, 1e7); cfgLim_->setPrefix("Rs. ");
@@ -492,12 +507,12 @@ class FraudShieldWindow : public QMainWindow {
             auto* bAp = new QPushButton("Apply && Save Config"); bAp->setObjectName("PrimaryBtn"); connect(bAp, &QPushButton::clicked, this, &FraudShieldWindow::onApplyConfig);
             qobject_cast<QVBoxLayout*>(cfc->layout())->addWidget(bAp, 0, Qt::AlignRight); l->addWidget(cfc);
 
-            auto* boc = makeCard("Custom Structures & Big-O Complexity (Zero STL Containers)");
+            auto* boc = makeCard("Standard Containers & Two Custom Structures (Big-O Complexity)");
             auto* bot = makeTable({"Structure / Algorithm", "Role", "Big-O Cost"}); bot->setMinimumHeight(300); bot->horizontalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents); bot->horizontalHeader()->setStretchLastSection(true);
             const char* bo[7][3] = {
-                {"Weighted Directed Graph", "Accounts=nodes, transactions=edges", "Add edge: O(1)"}, {"Hash Table (Chained + Rehash)", "Profiles & phone/address/device index", "Search: O(1) avg"},
-                {"Deque (Doubly-Linked)", "1h & 24h sliding transaction windows", "Ends: O(1)"}, {"Max-Heap & Heap Sort", "Riskiest accounts first & ranking", "O(log n) / O(n log n)"},
-                {"Queue (FIFO)", "Investigator alert review line", "O(1)"}, {"Stack (LIFO)", "Undo last action & DFS cycle path", "O(1)"},
+                {"Weighted Directed Graph", "Accounts=nodes, transactions=edges", "Add edge: O(1)"}, {"unordered_map", "Profiles & phone/address/device index", "Search: O(1) average"},
+                {"deque", "1h & 24h sliding transaction windows", "Ends: O(1)"}, {"Custom MaxHeap", "Riskiest accounts first & ranking", "Insert/extract: O(log n)"},
+                {"deque (FIFO)", "Investigator alert review line", "Ends: O(1)"}, {"Custom Stack + stack", "Undo history & DFS traversal", "Push/pop: O(1) amortized"},
                 {"DFS Cycle & Linked Groups", "Circular loops & shared clusters", "O(V + E)"}
             };
             for (int i = 0; i < 7; ++i) setRow(bot, {bo[i][0], bo[i][1], bo[i][2]});
@@ -516,7 +531,7 @@ class FraudShieldWindow : public QMainWindow {
             for (int i = 0; i < 6; ++i) {
                 auto* c = makeCard(); c->setStyleSheet(QString("QFrame#Card{background:#1A1638;border:1px solid #2A2452;border-left:4px solid %1;border-radius:14px;}").arg(cols[i]));
                 auto* t = new QLabel(names[i]); t->setObjectName("SectionTitle"); auto* d = new QLabel(); d->setTextFormat(Qt::RichText); d->setWordWrap(true);
-                c->layout()->addWidget(t); c->layout()->addWidget(d); guideLbls_.pushBack(d); l->addWidget(c);
+                c->layout()->addWidget(t); c->layout()->addWidget(d); guideLbls_.push_back(d); l->addWidget(c);
             }
             auto* sCard = makeCard("Risk Score & Tiers"); guideScore_ = new QLabel(); guideScore_->setTextFormat(Qt::RichText); guideScore_->setWordWrap(true);
             sCard->layout()->addWidget(guideScore_); l->addWidget(sCard); l->addStretch(); sc->setWidget(w); pages_->addWidget(sc);
@@ -532,7 +547,7 @@ class FraudShieldWindow : public QMainWindow {
             "<b>How:</b> when a new transaction U \u2192 V arrives, a DFS (using a Stack) starts at V and tries to reach U. If it can, a closed loop exists. Every transaction on the loop is marked red in the graph and ledger.<br>"
             "<b>Points:</b> +%1 &nbsp;|&nbsp; <b>Cost:</b> O(V + E)").arg(c.pointsCircular));
         guideLbls_[1]->setText(QString("<b>Idea:</b> one account suddenly pays many different accounts (mule distribution).<br>"
-            "<b>How:</b> each sender keeps a Deque of its last outgoing transactions. Old entries are popped from the front; the distinct receivers inside the window are counted with a HashTable.<br>"
+            "<b>How:</b> each sender keeps a std::deque of its last outgoing transactions. Old entries are popped from the front; the distinct receivers inside the window are counted with an unordered_map.<br>"
             "<b>Trigger now:</b> \u2265 %1 different receivers within %2 minutes. &nbsp;<b>Points:</b> +%3 (shared with Fan-In)").arg(c.fanOutThreshold).arg(c.fanWindowMinutes).arg(c.pointsFan));
         guideLbls_[2]->setText(QString("<b>Idea:</b> many different accounts pay one account in a short time (collection / mule account).<br>"
             "<b>How:</b> same sliding-window Deque, but on the incoming side of the receiver.<br>"
@@ -542,7 +557,7 @@ class FraudShieldWindow : public QMainWindow {
             "<b>Trigger now:</b> \u2265 %3 transfers between %4 and %5 within %6 h (limit %7). &nbsp;<b>Points:</b> +%8")
             .arg(c.structuringMinPct, 0, 'f', 0).arg(c.structuringMaxPct, 0, 'f', 0).arg(c.structuringMinCount).arg(lo, hi).arg(c.structuringWindowHours).arg(moneyQ(c.reportingLimit)).arg(c.pointsStructuring));
         guideLbls_[4]->setText(QString("<b>Idea:</b> several \"different\" accounts are really one operator \u2014 they share a phone, address or device.<br>"
-            "<b>How:</b> accounts are indexed in HashTables by phone / address / device; accounts sharing a value are connected, and a DFS finds each connected cluster.<br>"
+            "<b>How:</b> accounts are indexed in unordered_maps by phone / address / device; accounts sharing a value are connected, and a DFS finds each connected cluster.<br>"
             "<b>Cluster is risky if:</b> it has \u2265 3 accounts, OR shares a phone or device, OR any member already shows another signal. &nbsp;<b>Points:</b> +%1 per member").arg(c.pointsLinkedGroup));
         guideLbls_[5]->setText(QString("<b>Idea:</b> money arrives and is forwarded almost immediately, so the account is only a pipe.<br>"
             "<b>How:</b> when an account sends, the total it received in the window is summed from its incoming Deque.<br>"
@@ -572,8 +587,8 @@ class FraudShieldWindow : public QMainWindow {
         if (a->hasStructuring) sl << "• Structuring"; if (a->hasLinkedGroup) sl << "• Linked Group"; if (a->hasRapidPassThrough) sl << "• Rapid Pass-Through"; if (a->hasSuspiciousReceipt) sl << "• Received from suspicious activity";
         inspFlags_->setText(sl.isEmpty() ? "Clean — no signals." : sl.join("\n"));
         {
-            fs::DynArray<fs::GraphEdge> es = engine_.graph().allEdges(); double oA = 0, iA = 0; fs::HashTable<std::string, bool> oT, iF;
-            for (int i = 0; i < es.size(); ++i) { if (es[i].fromId == a->id) { oA += es[i].amount; oT.put(es[i].toId, true); } if (es[i].toId == a->id) { iA += es[i].amount; iF.put(es[i].fromId, true); } }
+            std::vector<fs::GraphEdge> es = engine_.graph().allEdges(); double oA = 0, iA = 0; std::unordered_map<std::string, bool> oT, iF;
+            for (int i = 0; i < es.size(); ++i) { if (es[i].fromId == a->id) { oA += es[i].amount; oT.insert_or_assign(es[i].toId, true); } if (es[i].toId == a->id) { iA += es[i].amount; iF.insert_or_assign(es[i].fromId, true); } }
             inspConn_->setText(QString("Sent: %1 to %2 account(s)\nReceived: %3 from %4 account(s)").arg(moneyQ(oA)).arg(oT.size()).arg(moneyQ(iA)).arg(iF.size()));
         }
         inspWin_->setText(QString("Deques: %1 out(1h) | %2 in(1h) | %3 out(24h)").arg(a->outWindow1h.size()).arg(a->inWindow1h.size()).arg(a->structWindow24h.size()));
@@ -582,8 +597,8 @@ class FraudShieldWindow : public QMainWindow {
     void refreshAccounts() {
         QString q = accSearch_->text().trimmed().toLower(); int rf = accFilter_->currentIndex();
         const fs::Account* hit = q.isEmpty() ? nullptr : engine_.findAccount(accSearch_->text().trimmed().toStdString());
-        accHint_->setText(hit ? QString("O(1) HashTable match: %1 (%2) — %3/100").arg(qs(hit->id), qs(hit->name)).arg(hit->riskScore) : "Accounts ranked by Risk Score via Heap Sort.");
-        fs::DynArray<fs::Account> rk = engine_.getRankedAccounts(accSuspOnly_->isChecked()); accTbl_->setRowCount(0);
+        accHint_->setText(hit ? QString("O(1) average unordered_map match: %1 (%2) — %3/100").arg(qs(hit->id), qs(hit->name)).arg(hit->riskScore) : "Accounts ranked by Risk Score via the custom MaxHeap.");
+        std::vector<fs::Account> rk = engine_.getRankedAccounts(accSuspOnly_->isChecked()); accTbl_->setRowCount(0);
         for (int i = 0; i < rk.size(); ++i) {
             const fs::Account& a = rk[i];
             if ((rf == 1 && a.riskLevel != "HIGH") || (rf == 2 && a.riskLevel != "MEDIUM") || (rf == 3 && a.riskLevel != "LOW")) continue;
@@ -594,23 +609,23 @@ class FraudShieldWindow : public QMainWindow {
     }
     void refreshTx() {
         QString q = txSearch_->text().trimmed().toLower(); bool flg = txFlagOnly_->isChecked();
-        fs::DynArray<fs::Transaction> txs = engine_.getTransactions(); txTbl_->setRowCount(0);
-        for (int i = txs.size() - 1; i >= 0; --i) {
-            const fs::Transaction& t = txs[i]; if (flg && !t.isCycleEdge && t.flagSummary.empty()) continue;
+        std::vector<fs::Transaction> txs = engine_.getTransactions(); txTbl_->setRowCount(0);
+        for (size_t i = txs.size(); i > 0; --i) {
+            const fs::Transaction& t = txs[i - 1]; if (flg && !t.isCycleEdge && t.flagSummary.empty()) continue;
             if (!q.isEmpty() && !qs(t.txId).toLower().contains(q) && !qs(t.fromId).toLower().contains(q) && !qs(t.toId).toLower().contains(q)) continue;
             setRow(txTbl_, {qs(t.txId), qs(t.fromId), qs(t.toId), moneyQ(t.amount), qs(t.timestampStr), t.isCycleEdge ? "RED CYCLE" : "-", t.flagSummary.empty() ? "Normal" : qs(t.flagSummary)}, 5, t.isCycleEdge ? QColor("#EF4444") : QColor("#A8A2CF"), t.isCycleEdge);
         }
     }
     void refreshAnalysis() {
-        fs::DynArray<fs::DetectedPattern> ps = engine_.getPatterns(); patTbl_->setRowCount(0);
+        std::vector<fs::DetectedPattern> ps = engine_.getPatterns(); patTbl_->setRowCount(0);
         for (int i = 0; i < ps.size(); ++i) setRow(patTbl_, {qs(ps[i].patternId), qs(ps[i].type), qs(ps[i].primaryAccountId), "+" + QString::number(ps[i].points), qs(ps[i].timestampStr), qs(ps[i].description)});
         patTbl_->resizeColumnsToContents();
-        fs::DynArray<fs::LinkedGroup> gs = engine_.getLinkedGroups(); lnkTbl_->setRowCount(0);
+        std::vector<fs::LinkedGroup> gs = engine_.getLinkedGroups(); lnkTbl_->setRowCount(0);
         for (int i = 0; i < gs.size(); ++i) {
             QStringList ac, at; for (int j = 0; j < gs[i].accountIds.size(); ++j) ac << qs(gs[i].accountIds[j]); for (int j = 0; j < gs[i].sharedAttributes.size(); ++j) at << qs(gs[i].sharedAttributes[j]);
             setRow(lnkTbl_, {"Group #" + QString::number(gs[i].groupId), gs[i].isRisky ? "RISKY (+15)" : "WATCH", ac.join(", "), at.join(" | ")}, 1, gs[i].isRisky ? QColor("#EF4444") : QColor("#F59E0B"));
         }
-        fs::DynArray<fs::Account> rk = engine_.getRankedAccounts(false); rnkTbl_->setRowCount(0); const fs::FraudConfig& c = engine_.config();
+        std::vector<fs::Account> rk = engine_.getRankedAccounts(false); rnkTbl_->setRowCount(0); const fs::FraudConfig& c = engine_.config();
         for (int i = 0; i < rk.size(); ++i) {
             const fs::Account& a = rk[i];
             setRow(rnkTbl_, {"#" + QString::number(i + 1), qs(a.id), qs(a.name), QString::number(a.riskScore) + "/100", qs(a.riskLevel),
@@ -620,7 +635,7 @@ class FraudShieldWindow : public QMainWindow {
         }
     }
     void refreshAlerts() {
-        qStats_->setText(QString("FIFO Queue Pending: %1  |  LIFO Undo Stack: %2").arg(engine_.pendingAlertCount()).arg(engine_.undoCount()));
+        qStats_->setText(QString("FIFO deque Pending: %1  |  Custom Stack Undo: %2").arg(engine_.pendingAlertCount()).arg(engine_.undoCount()));
         const fs::Alert* f = engine_.peekNextAlert(); bool has = (f != nullptr);
         btnConf_->setEnabled(has); btnEsc_->setEnabled(has); btnDism_->setEnabled(has); btnUndo_->setEnabled(engine_.undoCount() > 0);
         if (f) {
@@ -633,16 +648,16 @@ class FraudShieldWindow : public QMainWindow {
             actHdr_->setText("Queue Empty"); actSev_->setText("CLEAR"); actSev_->setStyleSheet("background:#064E3B;color:#34D399;padding:5px;border-radius:6px;font-weight:700;");
             actMeta_->setText("No pending alerts."); actDet_->setText("Use Undo to restore the last reviewed alert.");
         }
-        fs::DynArray<fs::Alert> pq = engine_.getPendingAlerts(); pqTbl_->setRowCount(0);
+        std::vector<fs::Alert> pq = engine_.getPendingAlerts(); pqTbl_->setRowCount(0);
         for (int i = 0; i < pq.size(); ++i) setRow(pqTbl_, {qs(pq[i].alertId), qs(pq[i].accountId), qs(pq[i].patternType), qs(pq[i].severity), qs(pq[i].timestampStr)}, 3, tierCol(pq[i].severity));
-        fs::DynArray<fs::Alert> rv = engine_.getReviewedAlerts(); revTbl_->setRowCount(0);
-        for (int i = rv.size() - 1; i >= 0; --i) setRow(revTbl_, {qs(rv[i].alertId), qs(rv[i].accountId), qs(rv[i].patternType), qs(rv[i].status), qs(rv[i].investigatorNote)});
+        std::vector<fs::Alert> rv = engine_.getReviewedAlerts(); revTbl_->setRowCount(0);
+        for (size_t i = rv.size(); i > 0; --i) setRow(revTbl_, {qs(rv[i - 1].alertId), qs(rv[i - 1].accountId), qs(rv[i - 1].patternType), qs(rv[i - 1].status), qs(rv[i - 1].investigatorNote)});
     }
     void refreshAll(bool freshGraph = false) {
         kpiAcc_->setText(QString::number(engine_.accountCount())); kpiSusp_->setText(QString::number(engine_.suspiciousAccountCount()));
         kpiHigh_->setText(QString::number(engine_.highRiskCount())); kpiAlert_->setText(QString::number(engine_.pendingAlertCount()));
         {
-            fs::DynArray<fs::Account> all = engine_.getRankedAccounts(false); int hi = 0, me = 0, lo = 0, fr = 0;
+            std::vector<fs::Account> all = engine_.getRankedAccounts(false); int hi = 0, me = 0, lo = 0, fr = 0;
             for (int i = 0; i < all.size(); ++i) { if (all[i].riskLevel == "HIGH") ++hi; else if (all[i].riskLevel == "MEDIUM") ++me; else ++lo; if (all[i].isFrozen) ++fr; }
             kpiFrozen_->setText(QString::number(fr));
             distLbl_->setText(QString("<span style='color:#A8A2CF'>Risk distribution &nbsp;</span> <b style='color:#EF4444'>● HIGH %1</b> &nbsp;&nbsp; <b style='color:#F59E0B'>● MEDIUM %2</b> &nbsp;&nbsp; <b style='color:#10B981'>● LOW %3</b>").arg(hi).arg(me).arg(lo));
@@ -650,17 +665,17 @@ class FraudShieldWindow : public QMainWindow {
         }
         topPill_->setText(QString("%1 Accounts | %2 Tx | %3 Pending").arg(engine_.accountCount()).arg(engine_.transactionCount()).arg(engine_.pendingAlertCount()));
         QString pf = txFromIn_->currentText(), pt = txToIn_->currentText(); txFromIn_->clear(); txToIn_->clear();
-        fs::DynArray<fs::Account> ac = engine_.getRankedAccounts(false);
+        std::vector<fs::Account> ac = engine_.getRankedAccounts(false);
         for (int i = 0; i < ac.size(); ++i) { txFromIn_->addItem(qs(ac[i].id)); txToIn_->addItem(qs(ac[i].id)); }
         if (!pf.isEmpty()) txFromIn_->setEditText(pf); if (!pt.isEmpty()) txToIn_->setEditText(pt); else if (ac.size() >= 2) txToIn_->setCurrentIndex(1);
         graph_->rebuildFromEngine(freshGraph); refreshInspector(); refreshAccounts(); refreshTx(); refreshAnalysis(); refreshAlerts();
     }
 private slots:
     void onLoadDemo() {
-        engine_.clearAllData(); int al = 0, as = 0, tl = 0, ts = 0; std::string e, f; fs::DynArray<std::string> te; bool fromFiles = false;
+        engine_.clearAllData(); int al = 0, as = 0, tl = 0, ts = 0; std::string e, f; std::vector<std::string> te; bool fromFiles = false;
         if (engine_.loadAccountsFromFile(dataDir_ + "/accounts.txt", al, as, e) && al > 0) { engine_.loadTransactionsFromFile(dataDir_ + "/transactions.txt", tl, ts, te, f); fromFiles = true; }
         else engine_.generateRealisticDemoDataset();
-        fs::DynArray<fs::Account> rk = engine_.getRankedAccounts(false); selId_ = rk.empty() ? std::string() : rk[0].id; graph_->setSelectedAccount(selId_);
+        std::vector<fs::Account> rk = engine_.getRankedAccounts(false); selId_ = rk.empty() ? std::string() : rk[0].id; graph_->setSelectedAccount(selId_);
         refreshAll(true); statusBar()->showMessage(fromFiles ? "Loaded data/accounts.txt and data/transactions.txt." : "Loaded built-in demo dataset.");
     }
     void onToggleFreeze() { const fs::Account* cur = engine_.findAccount(selId_); if (!cur) return; fs::Account u = *cur; u.isFrozen = !cur->isFrozen; std::string e; if (engine_.updateAccount(u, e)) refreshAll(false); }
@@ -671,13 +686,35 @@ private slots:
         std::string id = txIdIn_->text().trimmed().toStdString(); if (id.empty()) { id = "TX-" + std::to_string(7001 + engine_.transactionCount()); txIdIn_->setText(qs(id)); }
         std::string err;
         if (!engine_.addTransaction(id, txFromIn_->currentText().trimmed().toStdString(), txToIn_->currentText().trimmed().toStdString(), txAmtIn_->value(), txTimeIn_->text().trimmed().toStdString(), err)) { txFb_->setStyleSheet("color:#F87171;font-weight:600;"); txFb_->setText("Rejected: " + qs(err)); return; }
-        txFb_->setStyleSheet("color:#34D399;font-weight:600;"); txFb_->setText("Accepted " + qs(id)); txIdIn_->setText(QString("TX-%1").arg(7001 + engine_.transactionCount())); refreshAll(false);
+        txFb_->setStyleSheet("color:#34D399;font-weight:600;"); txFb_->setText("Accepted " + qs(id)); txIdIn_->setText(QString("TX-%1").arg(static_cast<qulonglong>(7001ULL + static_cast<qulonglong>(engine_.transactionCount())))); refreshAll(false);
     }
     void handleReview(const std::string& dec) { std::string e; if (engine_.reviewNextAlert(dec, alertNote_->text().trimmed().toStdString(), e)) { alertNote_->clear(); refreshAll(false); } }
     void onUndoReview() { std::string rid, e; if (!engine_.undoLastReview(rid, e)) QMessageBox::information(this, "Undo", qs(e)); else { refreshAll(false); statusBar()->showMessage("Restored " + qs(rid)); } }
     void onLoadAccFile() { QString p = QFileDialog::getOpenFileName(this, "Open accounts.txt", qs(dataDir_), "Text (*.txt *.csv)"); if (p.isEmpty()) return; int l, s; std::string e; if (engine_.loadAccountsFromFile(p.toStdString(), l, s, e)) refreshAll(true); else QMessageBox::warning(this, "Error", qs(e)); }
-    void onLoadTxFile() { QString p = QFileDialog::getOpenFileName(this, "Open transactions.txt", qs(dataDir_), "Text (*.txt *.csv)"); if (p.isEmpty()) return; int l, s; fs::DynArray<std::string> es; std::string f; if (engine_.loadTransactionsFromFile(p.toStdString(), l, s, es, f)) { refreshAll(false); statusBar()->showMessage(QString("Loaded %1 tx (%2 skipped)").arg(l).arg(s)); } else QMessageBox::warning(this, "Error", qs(f)); }
+    void onLoadTxFile() { QString p = QFileDialog::getOpenFileName(this, "Open transactions.txt", qs(dataDir_), "Text (*.txt *.csv)"); if (p.isEmpty()) return; int l, s; std::vector<std::string> es; std::string f; if (engine_.loadTransactionsFromFile(p.toStdString(), l, s, es, f)) { refreshAll(false); statusBar()->showMessage(QString("Loaded %1 tx (%2 skipped)").arg(l).arg(s)); } else QMessageBox::warning(this, "Error", qs(f)); }
     void onSaveAll() { QDir().mkpath(qs(dataDir_)); if (engine_.saveAccountsToFile(dataDir_ + "/accounts.txt") && engine_.saveTransactionsToFile(dataDir_ + "/transactions.txt") && engine_.saveAlertsToFile(dataDir_ + "/alerts.txt") && engine_.saveConfig("fraudshield_config.txt")) QMessageBox::information(this, "Saved", "Saved accounts, transactions, alerts & config."); }
+    void onDbLoad() {
+        fsdb::DbConfig cfg = fsdb::loadDbConfig();
+        if (!cfg.valid()) { QMessageBox::warning(this, "Database", "fraudshield_db.txt not found.\nCreate it with:\nhost=<tailscale-ip>\nport=8765\ntoken=<secret>"); return; }
+        QString dir = QDir::tempPath(), err, fa = dir + "/fs_db_acc.txt", ft = dir + "/fs_db_tx.txt", fl = dir + "/fs_db_alt.txt";
+        if (!fsdb::pullToFile(cfg, "accounts", fa, err) || !fsdb::pullToFile(cfg, "transactions", ft, err) || !fsdb::pullToFile(cfg, "alerts", fl, err)) { QMessageBox::warning(this, "Database error", err); return; }
+        QFile probe(fa); bool hasRows = false;
+        if (probe.open(QIODevice::ReadOnly | QIODevice::Text)) { while (!probe.atEnd()) { QByteArray ln = probe.readLine().trimmed(); if (!ln.isEmpty() && ln[0] != '#') { hasRows = true; break; } } }
+        if (!hasRows) { statusBar()->showMessage("Database is empty - use Save to DB first."); return; }
+        engine_.clearAllData(); int al = 0, as = 0, tl = 0, ts = 0, ar = 0; std::string e, f; std::vector<std::string> te;
+        engine_.loadAccountsFromFile(fa.toStdString(), al, as, e); engine_.loadTransactionsFromFile(ft.toStdString(), tl, ts, te, f); engine_.loadAlertsFromFile(fl.toStdString(), ar);
+        std::vector<fs::Account> rk = engine_.getRankedAccounts(false); selId_ = rk.empty() ? std::string() : rk[0].id; graph_->setSelectedAccount(selId_);
+        refreshAll(true); statusBar()->showMessage(QString("Loaded from DB: %1 accounts, %2 transactions, %3 alerts").arg(al).arg(tl).arg(ar));
+    }
+    void onDbSave() {
+        fsdb::DbConfig cfg = fsdb::loadDbConfig();
+        if (!cfg.valid()) { QMessageBox::warning(this, "Database", "fraudshield_db.txt not found.\nCreate it with:\nhost=<tailscale-ip>\nport=8765\ntoken=<secret>"); return; }
+        if (engine_.accountCount() == 0 && QMessageBox::question(this, "Database", "Workspace is empty. This will ERASE the data on the server. Continue?") != QMessageBox::Yes) return;
+        QString dir = QDir::tempPath(), err, fa = dir + "/fs_db_acc.txt", ft = dir + "/fs_db_tx.txt", fl = dir + "/fs_db_alt.txt";
+        if (!engine_.saveAccountsToFile(fa.toStdString()) || !engine_.saveTransactionsToFile(ft.toStdString()) || !engine_.saveAlertsToFile(fl.toStdString())) { QMessageBox::warning(this, "Database", "Could not write temp files."); return; }
+        if (!fsdb::pushFromFile(cfg, "accounts", fa, err) || !fsdb::pushFromFile(cfg, "transactions", ft, err) || !fsdb::pushFromFile(cfg, "alerts", fl, err)) { QMessageBox::warning(this, "Database error", err); return; }
+        statusBar()->showMessage("Saved to database.");
+    }
     void onExportReport() { QString p = QFileDialog::getSaveFileName(this, "Export Report", "FraudShield_Report.txt", "Text (*.txt)"); if (!p.isEmpty() && engine_.exportTextReport(p.toStdString())) statusBar()->showMessage("Report saved to " + p); }
     void onApplyConfig() {
         fs::FraudConfig c = engine_.config(); c.reportingLimit = cfgLim_->value(); c.structuringMinCount = cfgStruct_->value(); c.fanOutThreshold = cfgFanOut_->value(); c.fanInThreshold = cfgFanIn_->value();
@@ -688,7 +725,7 @@ public:
     explicit FraudShieldWindow(QWidget* p = nullptr) : QMainWindow(p) {
         setWindowTitle("FraudShield — Smart Banking Fraud Detection & Risk Alert System"); resize(1360, 820); setMinimumSize(1080, 680);
         buildUI(); engine_.loadConfig("fraudshield_config.txt"); syncConfigUI();
-        int al = 0, as = 0, tl = 0, ts = 0, ar = 0; std::string e, f; fs::DynArray<std::string> te;
+        int al = 0, as = 0, tl = 0, ts = 0, ar = 0; std::string e, f; std::vector<std::string> te;
         if (engine_.loadAccountsFromFile(dataDir_ + "/accounts.txt", al, as, e) && al > 0) { engine_.loadTransactionsFromFile(dataDir_ + "/transactions.txt", tl, ts, te, f); engine_.loadAlertsFromFile(dataDir_ + "/alerts.txt", ar); }
         else { engine_.generateRealisticDemoDataset(); selId_ = "ACC-1001"; }
         graph_->setEngine(&engine_); refreshAll(true);
