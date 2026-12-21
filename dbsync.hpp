@@ -16,72 +16,72 @@ namespace fsdb {
     ;
     // Reads fraudshield_db.txt (host=100.x.y.z, port=8765, token=secret)
     inline DbConfig loadDbConfig(const QString& path = "fraudshield_db.txt") {
-        DbConfig c;
-        QFile f(path);
-        if (!f.open(QIODevice::ReadOnly | QIODevice::Text)) return c;
-        while (!f.atEnd()) {
-            QString line = QString::fromUtf8(f.readLine()).trimmed();
-            int eq = line.indexOf('=');
-            if (line.startsWith('#') || eq < 0) continue;
-            QString k = line.left(eq).trimmed().toLower(), v = line.mid(eq + 1).trimmed();
-            if (k == "host") c.host = v;
-            else if (k == "port") c.port = v.toInt();
-            else if (k == "token") c.token = v;
+        DbConfig config;
+        QFile file(path);
+        if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) return config;
+        while (!file.atEnd()) {
+            QString line = QString::fromUtf8(file.readLine()).trimmed();
+            int equalsPos = line.indexOf('=');
+            if (line.startsWith('#') || equalsPos < 0) continue;
+            QString key = line.left(equalsPos).trimmed().toLower(), value = line.mid(equalsPos + 1).trimmed();
+            if (key == "host") config.host = value;
+            else if (key == "port") config.port = value.toInt();
+            else if (key == "token") config.token = value;
         }
-        return c;
+        return config;
     }
     // Blocking request (fine for small tables). method = "GET" or "PUT". Returns true on HTTP 200.
-    inline bool request(const DbConfig& cfg, const QString& method, const QString& table, QByteArray& data, QString& err) {
-        QNetworkAccessManager nam;
-        QUrl url(QString("http://%1:%2/api/%3").arg(cfg.host).arg(cfg.port).arg(table));
-        QNetworkRequest rq(url);
-        rq.setRawHeader("X-Token", cfg.token.toUtf8());
-        rq.setHeader(QNetworkRequest::ContentTypeHeader, "text/plain; charset=utf-8");
-        QNetworkReply* rp = (method == "GET") ? nam.get(rq) : nam.put(rq, data);
+    inline bool request(const DbConfig& config, const QString& method, const QString& table, QByteArray& data, QString& error) {
+        QNetworkAccessManager manager;
+        QUrl url(QString("http://%1:%2/api/%3").arg(config.host).arg(config.port).arg(table));
+        QNetworkRequest networkRequest(url);
+        networkRequest.setRawHeader("X-Token", config.token.toUtf8());
+        networkRequest.setHeader(QNetworkRequest::ContentTypeHeader, "text/plain; charset=utf-8");
+        QNetworkReply* reply = (method == "GET") ? manager.get(networkRequest) : manager.put(networkRequest, data);
         QEventLoop loop;
-        QTimer t;
-        t.setSingleShot(true);
-        QObject::connect(rp, &QNetworkReply::finished, &loop, &QEventLoop::quit);
-        QObject::connect(&t, &QTimer::timeout, &loop, &QEventLoop::quit);
-        t.start(8000);
+        QTimer timer;
+        timer.setSingleShot(true);
+        QObject::connect(reply, &QNetworkReply::finished, &loop, &QEventLoop::quit);
+        QObject::connect(&timer, &QTimer::timeout, &loop, &QEventLoop::quit);
+        timer.start(8000);
         loop.exec();
-        if (!rp->isFinished()) {
-            rp->abort();
-            err = "Timeout - is Tailscale connected and the server running?";
-            rp->deleteLater();
+        if (!reply->isFinished()) {
+            reply->abort();
+            error = "Timeout - is Tailscale connected and the server running?";
+            reply->deleteLater();
             return false;
         }
-        int code = rp->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
-        if (rp->error() != QNetworkReply::NoError || code != 200) {
-            err = code == 401 ? "Wrong token" : rp->errorString();
-            rp->deleteLater();
+        int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        if (reply->error() != QNetworkReply::NoError || status != 200) {
+            error = status == 401 ? "Wrong token" : reply->errorString();
+            reply->deleteLater();
             return false;
         }
-        if (method == "GET") data = rp->readAll();
-        rp->deleteLater();
+        if (method == "GET") data = reply->readAll();
+        reply->deleteLater();
         return true;
     }
     // Download a table into a local file, so the existing load*FromFile() functions can parse it.
-    inline bool pullToFile(const DbConfig& cfg, const QString& table, const QString& path, QString& err) {
-        QByteArray d;
-        if (!request(cfg, "GET", table, d, err)) return false;
-        QFile f(path);
-        if (!f.open(QIODevice::WriteOnly)) {
-            err = "Cannot write " + path;
+    inline bool pullToFile(const DbConfig& config, const QString& table, const QString& path, QString& error) {
+        QByteArray data;
+        if (!request(config, "GET", table, data, error)) return false;
+        QFile file(path);
+        if (!file.open(QIODevice::WriteOnly)) {
+            error = "Cannot write " + path;
             return false;
         }
-        f.write(d);
+        file.write(data);
         return true;
     }
     // Upload a local file (written by the existing save*ToFile() functions) to the server.
-    inline bool pushFromFile(const DbConfig& cfg, const QString& table, const QString& path, QString& err) {
-        QFile f(path);
-        if (!f.open(QIODevice::ReadOnly)) {
-            err = "Cannot read " + path;
+    inline bool pushFromFile(const DbConfig& config, const QString& table, const QString& path, QString& error) {
+        QFile file(path);
+        if (!file.open(QIODevice::ReadOnly)) {
+            error = "Cannot read " + path;
             return false;
         }
-        QByteArray d = f.readAll();
-        return request(cfg, "PUT", table, d, err);
+        QByteArray data = file.readAll();
+        return request(config, "PUT", table, data, error);
     }
 }
 // namespace fsdb
